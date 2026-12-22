@@ -1,4 +1,9 @@
-import { AD_NOT_VALUED_MESSAGE, AD_UNAVAILABLE_MESSAGE, monetagAds } from './ads';
+import {
+  AD_NO_REWARD_CALLBACK_MESSAGE,
+  AD_NOT_VALUED_MESSAGE,
+  AD_UNAVAILABLE_MESSAGE,
+  monetagAds,
+} from './ads';
 import type { AdResult } from './ads';
 
 export const INTERSTITIAL_LEVEL_INTERVAL = 2;
@@ -7,6 +12,7 @@ export type SkipFlowState =
   | { step: 'idle' }
   | { step: 'confirm'; levelIndex: number }
   | { step: 'loading'; levelIndex: number }
+  | { step: 'notice'; levelIndex: number; message: string }
   | { step: 'error'; levelIndex: number; message: string };
 
 /**
@@ -21,18 +27,19 @@ export function shouldTriggerInterstitial(completedSinceLastAd: number): boolean
 }
 
 /**
- * Dedicated Skip Ad Controller module (Rewarded Interstitial placement ONLY).
- * - Requires explicit player confirmation before showing any ad.
+ * Dedicated Skip Ad Controller module.
+ * - Requires explicit player confirmation before loading/showing any ad.
  * - Grants the skip reward ONLY when `result.completed && result.rewarded`
  *   (backed strictly by Monetag `reward_event_type === 'valued'`).
- * - Never skips on early close, non-valued result, blocked SDK, or error.
+ * - When using Monetag Tag Zone 12547659 (`al5sm.com/tag.min.js`), which has no verified
+ *   reward-completion callback, surfaces an honest `notice` state and NEVER skips the level.
  */
 export class SkipAdController {
   private requester: () => Promise<AdResult>;
   private inFlight = false;
 
   constructor(customRequester?: () => Promise<AdResult>) {
-    this.requester = customRequester ?? (() => monetagAds.showRewardedAd('skip_level'));
+    this.requester = customRequester ?? (() => monetagAds.triggerSkipAd());
   }
 
   public isAvailable(): boolean {
@@ -62,6 +69,17 @@ export class SkipAdController {
         return {
           skipped: true,
           nextState: { step: 'idle' },
+        };
+      }
+
+      if (result.reason === 'no_reward_callback') {
+        return {
+          skipped: false,
+          nextState: {
+            step: 'notice',
+            levelIndex,
+            message: result.message ?? AD_NO_REWARD_CALLBACK_MESSAGE,
+          },
         };
       }
 

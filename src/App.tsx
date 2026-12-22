@@ -69,6 +69,10 @@ export default function App() {
 
   const modalCovering = levelsOpen || settingsOpen || skipFlow.step !== 'idle';
 
+  useEffect(() => {
+    engineRef.current?.setInputLocked(skipFlow.step !== 'idle');
+  }, [skipFlow.step]);
+
   return (
     <main className="relative w-full h-full overflow-hidden bg-[#FFFFFF] text-[#171717]">
       {/* Isolated full-bleed HTML5 Canvas surface (always pure white #FFFFFF) */}

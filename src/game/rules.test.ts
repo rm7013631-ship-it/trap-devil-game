@@ -5,8 +5,11 @@ import { getDifficultyTier, levelManager } from './levelManager';
 import { createSimState, respawnSim, stepSim } from './physics';
 import { getDifficultyProfile } from './rng';
 import {
+  AD_NO_REWARD_CALLBACK_MESSAGE,
   AD_NOT_VALUED_MESSAGE,
   AD_UNAVAILABLE_MESSAGE,
+  MONETAG_SKIP_TAG_SCRIPT_URL,
+  MONETAG_SKIP_TAG_ZONE_ID,
   MONETAG_VIGNETTE_SCRIPT_URL,
   MONETAG_VIGNETTE_ZONE_ID,
   MonetagAdService,
@@ -387,4 +390,46 @@ test('Vignette Banner zone 12547327 is kept separate and never grants Skip Level
   assert.equal(res.completed, false);
   assert.equal(res.rewarded, false);
   assert.equal(res.message, AD_UNAVAILABLE_MESSAGE);
+});
+
+test('Skip Tag zone 12547659 loads on demand without faking reward callbacks and handles blockers gracefully', async () => {
+  let loaderOutcome: 'loaded' | 'already_loaded' | 'blocked_or_failed' = 'loaded';
+  const tagService = new MonetagAdService(
+    {
+      enabled: true,
+      scriptUrl: MONETAG_SKIP_TAG_SCRIPT_URL,
+      mainZoneId: MONETAG_SKIP_TAG_ZONE_ID,
+      sdkFunctionName: `show_${MONETAG_SKIP_TAG_ZONE_ID}`,
+      interstitialZoneId: MONETAG_SKIP_TAG_ZONE_ID,
+      rewardedZoneId: MONETAG_SKIP_TAG_ZONE_ID,
+      inPagePushZoneId: '',
+    },
+    undefined,
+    async () => loaderOutcome
+  );
+
+  // Never misclassified as a rewarded or Promise-interstitial SDK zone
+  assert.equal(tagService.isRewardedConfigured(), false);
+  assert.equal(tagService.isInterstitialConfigured(), false);
+
+  // Loaded successfully -> honest no_reward_callback, NEVER skips!
+  const loaded = await tagService.triggerSkipAd();
+  assert.equal(loaded.completed, true);
+  assert.equal(loaded.rewarded, false);
+  assert.equal(loaded.reason, 'no_reward_callback');
+  assert.equal(loaded.message, AD_NO_REWARD_CALLBACK_MESSAGE);
+
+  const controller = new SkipAdController(() => tagService.triggerSkipAd());
+  const noticeRes = await controller.attemptSkip(0);
+  assert.equal(noticeRes.skipped, false);
+  assert.equal(noticeRes.nextState.step, 'notice');
+
+  // Blocked by ad/popup blocker -> clean error state with retry option
+  loaderOutcome = 'blocked_or_failed';
+  const blockedRes = await controller.attemptSkip(0);
+  assert.equal(blockedRes.skipped, false);
+  assert.equal(blockedRes.nextState.step, 'error');
+  if (blockedRes.nextState.step === 'error') {
+    assert.equal(blockedRes.nextState.message, AD_UNAVAILABLE_MESSAGE);
+  }
 });

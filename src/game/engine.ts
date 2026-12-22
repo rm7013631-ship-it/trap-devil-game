@@ -31,6 +31,7 @@ export class GameEngine {
   private bannerNotice = '';
   private bannerTimer: number | null = null;
   private interstitialAdActive = false;
+  private inputLocked = false;
   private levelRunSerial = 1;
   private sessionId = Date.now().toString(36);
 
@@ -160,6 +161,10 @@ export class GameEngine {
       e.preventDefault();
     }
 
+    if (this.inputLocked) {
+      return;
+    }
+
     if (code === 'KeyM' && !e.repeat) {
       this.toggleSfx();
       return;
@@ -270,6 +275,13 @@ export class GameEngine {
       if (!pressed && this.touchHeld.jump) this.jumpQueuedRelease = true;
     }
     this.touchHeld[control] = pressed;
+  }
+
+  public setInputLocked(locked: boolean): void {
+    this.inputLocked = locked;
+    if (locked) {
+      this.clearInputs();
+    }
   }
 
   public startPlay(levelIdx?: number): void {

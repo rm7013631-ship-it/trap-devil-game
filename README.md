@@ -107,10 +107,11 @@ VITE_MONETAG_INPAGE_ZONE_ID=
    - Level 1 complete → no ad. Level 2 complete → In-App Interstitial (`type: 'inApp'`) on the Level Complete screen before starting the next level. Level 3 → no ad. Level 4 → ad.
    - Gameplay inputs and `Next Level` buttons stay paused while the ad runs, and resume normally if it closes, fails, or is blocked by an ad blocker.
 
-2. **Skip Level Rewarded Interstitial (Manual Opt-In)** — `rewarded_skip`
-   - Clicking **SKIP LEVEL** in the **Pause Menu** or **Game Over** screen opens the pure white confirmation modal: *"Watch a full-screen advertisement to skip this level and unlock the next level."*
-   - Clicking **WATCH AD & SKIP** triggers the Monetag Rewarded Interstitial placement and unlocks the next level **only** when the SDK resolves with `result?.reward_event_type === 'valued'`.
-   - Early closes or non-valued responses do not skip the level. Unavailable or failed ads display *"Advertisement unavailable. Please try again later."* with **RETRY** and **CANCEL** buttons.
+2. **Skip Level Advertisement** — `rewarded_skip` / Zone `12547659` (`https://al5sm.com/tag.min.js`)
+   - Clicking **SKIP LEVEL** in the **Pause Menu** or **Game Over** screen opens the pure white confirmation dialog and keeps gameplay paused.
+   - `al5sm.com/tag.min.js` (Zone `12547659`) is **never** loaded on page load; it is injected strictly **once** only after the player confirms.
+   - Because `tag.min.js` does not provide a verified reward-completion callback, loading it shows an honest `"Ad Loaded"` notice and does **not** automatically skip the level. If a separate supported rewarded Monetag SDK zone is configured via env vars, levels unlock **only** when `result?.reward_event_type === 'valued'`.
+   - Blocked or failed loads display *"Advertisement unavailable. Please try again later."* with **RETRY** and **CANCEL** buttons.
 
 ## Offline Support
 

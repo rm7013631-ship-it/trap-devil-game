@@ -1,4 +1,4 @@
-import { AlertCircle, FastForward, Loader2, RefreshCw } from 'lucide-react';
+import { AlertCircle, FastForward, Info, Loader2, RefreshCw } from 'lucide-react';
 import type { SkipFlowState } from '../game/skipController';
 
 interface SkipLevelModalProps {
@@ -10,8 +10,8 @@ interface SkipLevelModalProps {
 }
 
 /**
- * Pure white Skip Level confirmation & honest ad-unavailable dialog.
- * Never skips a level unless a real Monetag rewarded ad completion callback succeeds.
+ * Pure white Skip Level confirmation, honest ad-loaded notice, & error dialog.
+ * Never falsely grants a skip reward unless a genuine Monetag reward callback confirms it.
  */
 export function SkipLevelModal({
   flow,
@@ -39,11 +39,13 @@ export function SkipLevelModal({
               Skip This Level?
             </h2>
             <p className="text-sm text-[#777777] mt-2 leading-relaxed">
-              Watch a full-screen advertisement to skip this level and unlock the next level.
+              {adConfigured
+                ? 'Watch a full-screen advertisement to skip this level and unlock the next level.'
+                : 'Open the Monetag advertisement (Zone 12547659)? Gameplay stays paused while it loads.'}
             </p>
             {!adConfigured && (
               <p className="text-xs text-[#B45309] bg-[#FFFBEB] border border-[#F4B942]/60 rounded px-3 py-2 mt-3">
-                The Monetag Vignette Banner does not provide rewarded-ad callbacks. Add a separate supported Monetag rewarded zone ID to enable level skips.
+                This Monetag tag format does not provide a verified reward callback, so opening this ad will not automatically unlock the next level.
               </p>
             )}
 
@@ -54,7 +56,7 @@ export function SkipLevelModal({
                 className="btn-skip w-full inline-flex items-center justify-center gap-2 font-pixel text-xs font-bold py-3.5 rounded-md cursor-pointer"
               >
                 <FastForward className="w-4 h-4" aria-hidden="true" />
-                <span>WATCH AD &amp; SKIP</span>
+                <span>{adConfigured ? 'WATCH AD & SKIP' : 'CONTINUE TO AD'}</span>
               </button>
               <button
                 type="button"
@@ -76,8 +78,32 @@ export function SkipLevelModal({
               Loading Ad...
             </h2>
             <p className="text-sm text-[#777777] mt-2">
-              Please wait for the advertisement to finish to unlock the next level.
+              Game paused while handling the advertisement.
             </p>
+          </>
+        )}
+
+        {flow.step === 'notice' && (
+          <>
+            <div className="mx-auto w-11 h-11 rounded-full bg-[#EFF6FF] border border-[#2563EB] inline-flex items-center justify-center text-[#2563EB]">
+              <Info className="w-5 h-5" aria-hidden="true" />
+            </div>
+            <h2 id="skip-modal-title" className="font-pixel text-lg text-[#171717] mt-3">
+              Ad Loaded
+            </h2>
+            <p className="text-sm text-[#777777] mt-2 leading-relaxed">
+              {flow.message}
+            </p>
+
+            <div className="mt-5 flex flex-col gap-2.5">
+              <button
+                type="button"
+                onClick={onCancel}
+                className="btn-secondary w-full font-pixel text-xs font-bold py-3 rounded-md cursor-pointer border-[#222222]"
+              >
+                CLOSE
+              </button>
+            </div>
           </>
         )}
 

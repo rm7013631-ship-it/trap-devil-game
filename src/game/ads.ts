@@ -19,6 +19,8 @@
 
 export const MONETAG_VIGNETTE_ZONE_ID = '12547327';
 export const MONETAG_VIGNETTE_SCRIPT_URL = 'https://n6wxm.com/vignette.min.js';
+export const MONETAG_SKIP_TAG_ZONE_ID = '12547659';
+export const MONETAG_SKIP_TAG_SCRIPT_URL = 'https://al5sm.com/tag.min.js';
 
 export type AdPlacement = 'main_menu' | 'level_select' | 'game_over' | 'level_complete';
 export type FullScreenPlacement = 'automatic_interstitial' | 'rewarded_skip';
@@ -68,6 +70,7 @@ export interface AdResult {
     | 'duplicate'
     | 'timeout'
     | 'not_valued'
+    | 'no_reward_callback'
     | 'vignette_auto_managed'
     | 'failed';
   message?: string;
@@ -76,6 +79,8 @@ export interface AdResult {
 export const AD_UNAVAILABLE_MESSAGE = 'Advertisement unavailable. Please try again later.';
 export const AD_NOT_VALUED_MESSAGE =
   'Ad closed early or reward was not confirmed. Level was not skipped.';
+export const AD_NO_REWARD_CALLBACK_MESSAGE =
+  'The advertisement was loaded, but Monetag Zone 12547659 does not provide a verified reward callback. This level was not skipped.';
 const SCRIPT_LOAD_TIMEOUT_MS = 10000;
 const AD_DISPLAY_TIMEOUT_MS = 30000;
 
@@ -148,14 +153,21 @@ export class MonetagAdService {
   private config: MonetagConfig;
   private status: AdSdkStatus;
   private scriptPromise: Promise<boolean> | null = null;
+  private skipTagPromise: Promise<'loaded' | 'already_loaded' | 'blocked_or_failed'> | null = null;
   private interstitialInFlight = false;
   private rewardedInFlight = false;
   private handledInterstitialEvents = new Set<string>();
   private winOverride?: Record<string, unknown>;
+  private skipTagLoaderOverride?: () => Promise<'loaded' | 'already_loaded' | 'blocked_or_failed'>;
 
-  constructor(config: MonetagConfig = MONETAG_CONFIG, winOverride?: Record<string, unknown>) {
+  constructor(
+    config: MonetagConfig = MONETAG_CONFIG,
+    winOverride?: Record<string, unknown>,
+    skipTagLoaderOverride?: () => Promise<'loaded' | 'already_loaded' | 'blocked_or_failed'>
+  ) {
     this.config = config;
     this.winOverride = winOverride;
+    this.skipTagLoaderOverride = skipTagLoaderOverride;
     this.status = config.enabled ? 'idle' : 'disabled';
   }
 
@@ -188,22 +200,24 @@ export class MonetagAdService {
     return this.status;
   }
 
-  /** Automatic full-screen In-App Interstitial placement check (separate from Vignette Banner) */
+  /** Automatic full-screen In-App Interstitial placement check (separate from Vignette & Skip Tag) */
   public isInterstitialConfigured(): boolean {
     return (
       this.config.enabled &&
       isNumericZoneId(this.config.interstitialZoneId) &&
       this.config.interstitialZoneId !== MONETAG_VIGNETTE_ZONE_ID &&
+      this.config.interstitialZoneId !== MONETAG_SKIP_TAG_ZONE_ID &&
       Boolean(this.getSdkFunctionName('automatic_interstitial'))
     );
   }
 
-  /** Manual Skip Level Rewarded Interstitial placement check (never uses Vignette zone 12547327) */
+  /** Manual Skip Level Rewarded Interstitial placement check (never uses Vignette 12547327 or Tag 12547659) */
   public isRewardedConfigured(): boolean {
     return (
       this.config.enabled &&
       isNumericZoneId(this.config.rewardedZoneId) &&
       this.config.rewardedZoneId !== MONETAG_VIGNETTE_ZONE_ID &&
+      this.config.rewardedZoneId !== MONETAG_SKIP_TAG_ZONE_ID &&
       Boolean(this.getSdkFunctionName('rewarded_skip'))
     );
   }
@@ -214,6 +228,15 @@ export class MonetagAdService {
     return Boolean(
       document.querySelector(`script[data-zone="${MONETAG_VIGNETTE_ZONE_ID}"]`) ||
         document.querySelector(`script[src="${MONETAG_VIGNETTE_SCRIPT_URL}"]`)
+    );
+  }
+
+  /** True when the Monetag Skip tag script (zone 12547659) has already been inserted into the DOM */
+  public isSkipTagLoadedInDom(): boolean {
+    if (typeof document === 'undefined') return false;
+    return Boolean(
+      document.querySelector(`script[data-zone="${MONETAG_SKIP_TAG_ZONE_ID}"]`) ||
+        document.querySelector(`script[src="${MONETAG_SKIP_TAG_SCRIPT_URL}"]`)
     );
   }
 
@@ -253,7 +276,9 @@ export class MonetagAdService {
     if (
       typeof document === 'undefined' ||
       !isValidHttpsUrl(this.config.scriptUrl) ||
-      !isNumericZoneId(this.config.mainZoneId)
+      !isNumericZoneId(this.config.mainZoneId) ||
+      this.config.scriptUrl === MONETAG_SKIP_TAG_SCRIPT_URL ||
+      this.config.mainZoneId === MONETAG_SKIP_TAG_ZONE_ID
     ) {
       this.status = 'error';
       return Promise.resolve(false);
@@ -463,6 +488,98 @@ export class MonetagAdService {
     } finally {
       this.rewardedInFlight = false;
     }
+  }
+
+  /**
+   * Loads the official Monetag Tag script (zone 12547659, https://al5sm.com/tag.min.js)
+   * strictly ONCE and strictly on explicit user confirmation (never on page load).
+   */
+  public loadSkipTagScript(): Promise<'loaded' | 'already_loaded' | 'blocked_or_failed'> {
+    if (this.skipTagLoaderOverride) {
+      return this.skipTagLoaderOverride();
+    }
+
+    if (typeof document === 'undefined') {
+      return Promise.resolve('blocked_or_failed');
+    }
+
+    if (this.isSkipTagLoadedInDom()) {
+      return Promise.resolve('already_loaded');
+    }
+
+    if (this.skipTagPromise) {
+      return this.skipTagPromise;
+    }
+
+    this.skipTagPromise = new Promise<'loaded' | 'already_loaded' | 'blocked_or_failed'>((resolve) => {
+      try {
+        const container = [document.documentElement, document.body].filter(Boolean).pop();
+        if (!container) {
+          this.skipTagPromise = null;
+          resolve('blocked_or_failed');
+          return;
+        }
+
+        const script = document.createElement('script');
+        script.dataset.zone = MONETAG_SKIP_TAG_ZONE_ID;
+        script.src = MONETAG_SKIP_TAG_SCRIPT_URL;
+        script.async = true;
+
+        let settled = false;
+        const finish = (outcome: 'loaded' | 'blocked_or_failed') => {
+          if (settled) return;
+          settled = true;
+          globalThis.clearTimeout(timer);
+          if (outcome === 'blocked_or_failed') {
+            // Remove failed tag so an explicit Retry button can re-attempt safely later
+            script.remove();
+            this.skipTagPromise = null;
+          }
+          resolve(outcome);
+        };
+
+        const timer = globalThis.setTimeout(() => finish('blocked_or_failed'), SCRIPT_LOAD_TIMEOUT_MS);
+        script.onload = () => finish('loaded');
+        script.onerror = () => finish('blocked_or_failed');
+
+        container.appendChild(script);
+      } catch {
+        this.skipTagPromise = null;
+        resolve('blocked_or_failed');
+      }
+    });
+
+    return this.skipTagPromise;
+  }
+
+  /**
+   * Entry point for the SKIP LEVEL button after explicit user confirmation.
+   * - If a genuinely rewarded Promise-based Monetag SDK zone is configured, uses `showRewardedAd()`
+   *   and requires `reward_event_type === 'valued'`.
+   * - Otherwise loads the publisher's official Monetag tag script (`12547659`, `al5sm.com/tag.min.js`)
+   *   strictly ONCE on demand and NEVER invents a reward callback or fakes a level skip.
+   */
+  public async triggerSkipAd(): Promise<AdResult> {
+    if (this.isRewardedConfigured()) {
+      return this.showRewardedAd('skip_level');
+    }
+
+    const outcome = await this.loadSkipTagScript();
+    if (outcome === 'blocked_or_failed') {
+      return {
+        completed: false,
+        rewarded: false,
+        reason: 'blocked',
+        message: AD_UNAVAILABLE_MESSAGE,
+      };
+    }
+
+    return {
+      completed: true,
+      rewarded: false,
+      reason: 'no_reward_callback',
+      message: AD_NO_REWARD_CALLBACK_MESSAGE,
+    };
   }
 }
 
