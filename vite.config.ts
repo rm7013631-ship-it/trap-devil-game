@@ -2,13 +2,28 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
-import {defineConfig} from 'vite';
+import {defineConfig, loadEnv} from 'vite';
 
-export default defineConfig(() => {
+export default defineConfig(({mode}) => {
+  const env = loadEnv(mode, process.cwd(), 'VITE_');
+  const monetagVerification = (env.VITE_MONETAG_VERIFICATION || '').trim();
+
   return {
     plugins: [
       react(),
       tailwindcss(),
+      {
+        name: 'inject-monetag-verification-meta',
+        transformIndexHtml(html: string): string {
+          if (!monetagVerification || !/^[a-zA-Z0-9_-]{8,128}$/.test(monetagVerification)) {
+            return html;
+          }
+          return html.replace(
+            '<!-- MONETAG_VERIFICATION_META -->',
+            `<meta name="monetag" content="${monetagVerification}" />`
+          );
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.

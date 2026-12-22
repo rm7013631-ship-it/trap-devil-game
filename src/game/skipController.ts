@@ -1,5 +1,7 @@
-import { monetagAds } from './ads';
+import { AD_NOT_VALUED_MESSAGE, AD_UNAVAILABLE_MESSAGE, monetagAds } from './ads';
 import type { AdResult } from './ads';
+
+export const INTERSTITIAL_LEVEL_INTERVAL = 2;
 
 export type SkipFlowState =
   | { step: 'idle' }
@@ -8,15 +10,29 @@ export type SkipFlowState =
   | { step: 'error'; levelIndex: number; message: string };
 
 /**
- * Dedicated Skip Ad Controller module.
- * Ensures a player must explicitly confirm, requests a real verified Monetag rewarded ad,
- * and NEVER skips a level if the advertisement fails, is blocked, or is unconfigured.
+ * Pure helper for the automatic interstitial frequency rule:
+ * Level 1 complete (count = 1) -> false
+ * Level 2 complete (count = 2) -> true (triggers ad, then resets count to 0)
+ * Level 3 complete (count = 1) -> false
+ * Level 4 complete (count = 2) -> true
+ */
+export function shouldTriggerInterstitial(completedSinceLastAd: number): boolean {
+  return completedSinceLastAd >= INTERSTITIAL_LEVEL_INTERVAL;
+}
+
+/**
+ * Dedicated Skip Ad Controller module (Rewarded Interstitial placement ONLY).
+ * - Requires explicit player confirmation before showing any ad.
+ * - Grants the skip reward ONLY when `result.completed && result.rewarded`
+ *   (backed strictly by Monetag `reward_event_type === 'valued'`).
+ * - Never skips on early close, non-valued result, blocked SDK, or error.
  */
 export class SkipAdController {
   private requester: () => Promise<AdResult>;
+  private inFlight = false;
 
   constructor(customRequester?: () => Promise<AdResult>) {
-    this.requester = customRequester ?? (() => monetagAds.showRewardedAd());
+    this.requester = customRequester ?? (() => monetagAds.showRewardedAd('skip_level'));
   }
 
   public isAvailable(): boolean {
@@ -28,21 +44,52 @@ export class SkipAdController {
   }
 
   public async attemptSkip(levelIndex: number): Promise<{ skipped: boolean; nextState: SkipFlowState }> {
-    const result = await this.requester();
-    if (result.completed) {
+    if (this.inFlight) {
       return {
-        skipped: true,
-        nextState: { step: 'idle' },
+        skipped: false,
+        nextState: {
+          step: 'error',
+          levelIndex,
+          message: AD_UNAVAILABLE_MESSAGE,
+        },
       };
     }
-    return {
-      skipped: false,
-      nextState: {
-        step: 'error',
-        levelIndex,
-        message: result.message ?? 'Advertisement unavailable. Please try again later.',
-      },
-    };
+
+    this.inFlight = true;
+    try {
+      const result = await this.requester();
+      if (result.completed && result.rewarded) {
+        return {
+          skipped: true,
+          nextState: { step: 'idle' },
+        };
+      }
+
+      const message =
+        result.reason === 'not_valued'
+          ? result.message ?? AD_NOT_VALUED_MESSAGE
+          : result.message ?? AD_UNAVAILABLE_MESSAGE;
+
+      return {
+        skipped: false,
+        nextState: {
+          step: 'error',
+          levelIndex,
+          message,
+        },
+      };
+    } catch {
+      return {
+        skipped: false,
+        nextState: {
+          step: 'error',
+          levelIndex,
+          message: AD_UNAVAILABLE_MESSAGE,
+        },
+      };
+    } finally {
+      this.inFlight = false;
+    }
   }
 }
 

@@ -221,6 +221,8 @@ export interface SaveProgress {
   bestDeaths: Record<number, number>;
   bestTimes: Record<number, number>;
   totalDeaths: number;
+  completedSinceLastAd: number;
+  lastInterstitialEventId: string;
   sfxEnabled: boolean;
   musicEnabled: boolean;
   sfxVolume: number;   // 0..1
@@ -253,4 +255,7 @@ export interface GameSnapshot {
   bannerNotice: string;
   isTouchDevice: boolean;
   skipAdConfigured: boolean;
+  interstitialConfigured: boolean;
+  interstitialAdActive: boolean;
+  completedSinceLastAd: number;
 }

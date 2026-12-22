@@ -39,11 +39,11 @@ export function SkipLevelModal({
               Skip This Level?
             </h2>
             <p className="text-sm text-[#777777] mt-2 leading-relaxed">
-              Watch an advertisement to skip this level and unlock the next level.
+              Watch a full-screen advertisement to skip this level and unlock the next level.
             </p>
             {!adConfigured && (
               <p className="text-xs text-[#B45309] bg-[#FFFBEB] border border-[#F4B942]/60 rounded px-3 py-2 mt-3">
-                Rewarded ads are not configured yet. Add your Monetag rewarded zone ID to enable level skips.
+                Monetag rewarded interstitial ads are not configured yet. Standard website tags do not provide verified rewarded callbacks; add your official Monetag SDK script and zone ID to enable skips.
               </p>
             )}
 
@@ -100,14 +100,14 @@ export function SkipLevelModal({
                 className="btn-primary w-full inline-flex items-center justify-center gap-2 font-pixel text-xs font-bold py-3 rounded-md cursor-pointer"
               >
                 <RefreshCw className="w-4 h-4" aria-hidden="true" />
-                <span>Retry</span>
+                <span>RETRY</span>
               </button>
               <button
                 type="button"
                 onClick={onCancel}
                 className="btn-secondary w-full text-sm font-medium py-2.5 rounded-md cursor-pointer"
               >
-                Cancel
+                CANCEL
               </button>
             </div>
           </>

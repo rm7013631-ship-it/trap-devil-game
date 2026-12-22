@@ -143,11 +143,17 @@ export function StatusModals({
             </div>
 
             <div className="mt-5 flex flex-col gap-2.5">
+              {snapshot.interstitialAdActive && (
+                <p className="text-xs text-[#777777] bg-[#F7F7F7] border border-[#E5E5E5] rounded px-3 py-2">
+                  Showing advertisement… gameplay resumes when it closes.
+                </p>
+              )}
               <button
                 type="button"
                 data-start="true"
+                disabled={snapshot.interstitialAdActive}
                 onClick={onNextLevel}
-                className="btn-primary w-full inline-flex items-center justify-center gap-2 font-pixel text-sm font-bold py-3 rounded-md cursor-pointer"
+                className="btn-primary w-full inline-flex items-center justify-center gap-2 font-pixel text-sm font-bold py-3 rounded-md cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <span>Next Level</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -155,16 +161,18 @@ export function StatusModals({
               <div className="grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
+                  disabled={snapshot.interstitialAdActive}
                   onClick={onRestart}
-                  className="btn-secondary inline-flex items-center justify-center gap-1.5 text-sm py-2.5 rounded-md cursor-pointer"
+                  className="btn-secondary inline-flex items-center justify-center gap-1.5 text-sm py-2.5 rounded-md cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <RotateCcw className="w-4 h-4" aria-hidden="true" />
                   <span>Replay</span>
                 </button>
                 <button
                   type="button"
+                  disabled={snapshot.interstitialAdActive}
                   onClick={onOpenLevels}
-                  className="btn-secondary inline-flex items-center justify-center gap-1.5 text-sm py-2.5 rounded-md cursor-pointer"
+                  className="btn-secondary inline-flex items-center justify-center gap-1.5 text-sm py-2.5 rounded-md cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Grid3X3 className="w-4 h-4" aria-hidden="true" />
                   <span>Levels</span>

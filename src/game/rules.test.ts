@@ -4,7 +4,12 @@ import { JUMP_METRICS, PHYSICS } from './constants';
 import { getDifficultyTier, levelManager } from './levelManager';
 import { createSimState, respawnSim, stepSim } from './physics';
 import { getDifficultyProfile } from './rng';
-import { SkipAdController } from './skipController';
+import {
+  AD_NOT_VALUED_MESSAGE,
+  AD_UNAVAILABLE_MESSAGE,
+  MonetagAdService,
+} from './ads';
+import { shouldTriggerInterstitial, SkipAdController } from './skipController';
 import { TEMPLATE_LIBRARY } from './templates';
 import type { InputState } from './types';
 import { validateLevel } from './validator';
@@ -217,20 +222,149 @@ test('losing all hearts transitions cleanly to gameover', () => {
   assert.equal(sim.status, 'gameover', 'Running out of hearts must show Game Over state');
 });
 
-test('SkipAdController never skips on failed or unavailable ads, and skips only on verified completion', async () => {
+test('automatic interstitial frequency triggers strictly after every 2 completed levels', () => {
+  assert.equal(shouldTriggerInterstitial(0), false);
+  assert.equal(shouldTriggerInterstitial(1), false); // Level 1 complete
+  assert.equal(shouldTriggerInterstitial(2), true);  // Level 2 complete
+  assert.equal(shouldTriggerInterstitial(3), true);  // Threshold met
+});
+
+test('MonetagAdService In-App Interstitial uses official inAppSettings and prevents duplicate triggers', async () => {
+  const calls: unknown[] = [];
+  const fakeWindow: Record<string, unknown> = {
+    show_900001: async (opts: unknown) => {
+      calls.push(opts);
+      return {};
+    },
+  };
+  const service = new MonetagAdService(
+    {
+      enabled: true,
+      scriptUrl: 'https://example.invalid/sdk.js',
+      mainZoneId: '900001',
+      sdkFunctionName: 'show_900001',
+      interstitialZoneId: '900001',
+      rewardedZoneId: '900002',
+      inPagePushZoneId: '',
+    },
+    fakeWindow
+  );
+
+  const first = await service.showInterstitialAd('evt-lvl2');
+  assert.equal(first.completed, true);
+  assert.equal(first.rewarded, false);
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0], {
+    type: 'inApp',
+    inAppSettings: {
+      frequency: 1,
+      capping: 0.1,
+      interval: 30,
+      timeout: 0,
+      everyPage: false,
+    },
+  });
+
+  // Duplicate event must NOT trigger another ad
+  const dup = await service.showInterstitialAd('evt-lvl2');
+  assert.equal(dup.completed, false);
+  assert.equal(dup.reason, 'duplicate');
+  assert.equal(calls.length, 1);
+
+  // Separate failure event must fail cleanly without retry loop
+  fakeWindow.show_900001 = async () => {
+    throw new Error('blocked');
+  };
+  const failed = await service.showInterstitialAd('evt-lvl4');
+  assert.equal(failed.completed, false);
+  assert.equal(failed.reason, 'failed');
+  const retrySame = await service.showInterstitialAd('evt-lvl4');
+  assert.equal(retrySame.reason, 'duplicate');
+});
+
+test('MonetagAdService rewarded skip grants reward ONLY when reward_event_type === "valued"', async () => {
+  let nextResp: unknown = { reward_event_type: 'non_valued' };
+  const fakeWindow: Record<string, unknown> = {
+    show_900002: async () => nextResp,
+  };
+  const service = new MonetagAdService(
+    {
+      enabled: true,
+      scriptUrl: 'https://example.invalid/sdk.js',
+      mainZoneId: '900001',
+      sdkFunctionName: 'show_900001',
+      interstitialZoneId: '900001',
+      rewardedZoneId: '900002',
+      inPagePushZoneId: '',
+    },
+    fakeWindow
+  );
+
+  const nonValued = await service.showRewardedAd('skip_level');
+  assert.equal(nonValued.completed, false);
+  assert.equal(nonValued.rewarded, false);
+  assert.equal(nonValued.reason, 'not_valued');
+  assert.equal(nonValued.message, AD_NOT_VALUED_MESSAGE);
+
+  nextResp = undefined;
+  const earlyClose = await service.showRewardedAd('skip_level');
+  assert.equal(earlyClose.completed, false);
+  assert.equal(earlyClose.rewarded, false);
+
+  nextResp = { reward_event_type: 'valued' };
+  const valued = await service.showRewardedAd('skip_level');
+  assert.equal(valued.completed, true);
+  assert.equal(valued.rewarded, true);
+  assert.equal(valued.rewardEventType, 'valued');
+
+  // Unconfigured / disabled service returns standard unavailable message
+  const disabledService = new MonetagAdService({
+    enabled: false,
+    scriptUrl: '',
+    mainZoneId: '',
+    sdkFunctionName: '',
+    interstitialZoneId: '',
+    rewardedZoneId: '',
+    inPagePushZoneId: '',
+  });
+  const disabled = await disabledService.showRewardedAd();
+  assert.equal(disabled.completed, false);
+  assert.equal(disabled.rewarded, false);
+  assert.equal(disabled.message, AD_UNAVAILABLE_MESSAGE);
+});
+
+test('SkipAdController never skips on failed, unavailable, or unvalued ads, and skips only on verified valued completion', async () => {
   const failController = new SkipAdController(async () => ({
     completed: false,
+    rewarded: false,
     reason: 'unavailable',
-    message: 'Advertisement unavailable. Please try again later.',
+    message: AD_UNAVAILABLE_MESSAGE,
   }));
   const failed = await failController.attemptSkip(2);
   assert.equal(failed.skipped, false);
   assert.equal(failed.nextState.step, 'error');
   if (failed.nextState.step === 'error') {
-    assert.equal(failed.nextState.message, 'Advertisement unavailable. Please try again later.');
+    assert.equal(failed.nextState.message, AD_UNAVAILABLE_MESSAGE);
   }
 
-  const okController = new SkipAdController(async () => ({ completed: true }));
+  const unvaluedController = new SkipAdController(async () => ({
+    completed: true,
+    rewarded: false,
+    reason: 'not_valued',
+    message: AD_NOT_VALUED_MESSAGE,
+  }));
+  const unvalued = await unvaluedController.attemptSkip(2);
+  assert.equal(unvalued.skipped, false);
+  assert.equal(unvalued.nextState.step, 'error');
+  if (unvalued.nextState.step === 'error') {
+    assert.equal(unvalued.nextState.message, AD_NOT_VALUED_MESSAGE);
+  }
+
+  const okController = new SkipAdController(async () => ({
+    completed: true,
+    rewarded: true,
+    rewardEventType: 'valued',
+  }));
   const succeeded = await okController.attemptSkip(2);
   assert.equal(succeeded.skipped, true);
   assert.equal(succeeded.nextState.step, 'idle');

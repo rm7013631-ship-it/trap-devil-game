@@ -9,6 +9,8 @@ export const DEFAULT_SAVE: SaveProgress = {
   bestDeaths: {},
   bestTimes: {},
   totalDeaths: 0,
+  completedSinceLastAd: 0,
+  lastInterstitialEventId: '',
   sfxEnabled: true,
   musicEnabled: true,
   sfxVolume: 0.85,
@@ -35,6 +37,12 @@ function normalize(raw: Partial<SaveProgress>): SaveProgress {
     bestDeaths: raw.bestDeaths && typeof raw.bestDeaths === 'object' ? { ...raw.bestDeaths } : {},
     bestTimes: raw.bestTimes && typeof raw.bestTimes === 'object' ? { ...raw.bestTimes } : {},
     totalDeaths: typeof raw.totalDeaths === 'number' ? Math.max(0, Math.floor(raw.totalDeaths)) : 0,
+    completedSinceLastAd:
+      typeof raw.completedSinceLastAd === 'number' && Number.isFinite(raw.completedSinceLastAd)
+        ? Math.max(0, Math.floor(raw.completedSinceLastAd))
+        : 0,
+    lastInterstitialEventId:
+      typeof raw.lastInterstitialEventId === 'string' ? raw.lastInterstitialEventId : '',
     sfxEnabled: typeof raw.sfxEnabled === 'boolean' ? raw.sfxEnabled : DEFAULT_SAVE.sfxEnabled,
     musicEnabled: typeof raw.musicEnabled === 'boolean' ? raw.musicEnabled : DEFAULT_SAVE.musicEnabled,
     sfxVolume: clamp01(raw.sfxVolume, DEFAULT_SAVE.sfxVolume),

@@ -117,9 +117,15 @@ export default function App() {
         <StatusModals
           snapshot={snapshot}
           onResume={() => engineRef.current?.togglePause()}
-          onRestart={() => engineRef.current?.restartLevel()}
-          onNextLevel={() => engineRef.current?.nextLevel()}
-          onOpenLevels={() => setLevelsOpen(true)}
+          onRestart={() => {
+            if (!snapshot.interstitialAdActive) engineRef.current?.restartLevel();
+          }}
+          onNextLevel={() => {
+            if (!snapshot.interstitialAdActive) engineRef.current?.nextLevel();
+          }}
+          onOpenLevels={() => {
+            if (!snapshot.interstitialAdActive) setLevelsOpen(true);
+          }}
           onOpenSettings={() => setSettingsOpen(true)}
           onRequestSkip={handleRequestSkip}
           onGoTitle={() => engineRef.current?.goToTitle()}

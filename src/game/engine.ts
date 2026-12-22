@@ -4,6 +4,7 @@ import { PHYSICS } from './constants';
 import { getDifficultyTier, getLevel, levelManager } from './levelManager';
 import { createSimState, respawnSim, stepSim } from './physics';
 import { renderGame } from './renderer';
+import { shouldTriggerInterstitial } from './skipController';
 import { loadProgress, resetProgress, saveProgress } from './storage';
 import type { GameMode, GameSnapshot, InputState, SaveProgress, SimState } from './types';
 
@@ -29,6 +30,9 @@ export class GameEngine {
   private modalFrameDirty = true;
   private bannerNotice = '';
   private bannerTimer: number | null = null;
+  private interstitialAdActive = false;
+  private levelRunSerial = 1;
+  private sessionId = Date.now().toString(36);
 
   private keysHeld = new Set<string>();
   private touchHeld = { left: false, right: false, jump: false };
@@ -57,7 +61,7 @@ export class GameEngine {
     this.levelIndex = Math.max(0, this.progress.unlockedLevel);
     this.sim = createSimState(getLevel(this.levelIndex));
 
-    monetagAds.loadOfficialScript();
+    void monetagAds.loadOfficialScript();
 
     const params = new URLSearchParams(window.location.search);
     if (params.get('autostart') === '1') {
@@ -169,6 +173,7 @@ export class GameEngine {
     }
 
     if (this.mode === 'levelcomplete') {
+      if (this.interstitialAdActive) return;
       if ((code === 'Enter' || code === 'Space') && !e.repeat) {
         this.nextLevel();
       } else if (code === 'KeyR' && !e.repeat) {
@@ -268,10 +273,12 @@ export class GameEngine {
   }
 
   public startPlay(levelIdx?: number): void {
+    if (this.interstitialAdActive) return;
     this.sound.unlock();
     this.sound.play('button');
     const target = levelIdx !== undefined ? Math.max(0, Math.floor(levelIdx)) : this.levelIndex;
     this.levelIndex = target;
+    this.levelRunSerial += 1;
     this.sim = createSimState(getLevel(target));
     this.mode = 'playing';
     this.modalFrameDirty = true;
@@ -283,8 +290,10 @@ export class GameEngine {
   }
 
   public restartLevel(): void {
+    if (this.interstitialAdActive) return;
     this.sound.unlock();
     this.sound.play('button');
+    this.levelRunSerial += 1;
     this.sim = createSimState(getLevel(this.levelIndex));
     this.mode = 'playing';
     this.modalFrameDirty = true;
@@ -410,8 +419,24 @@ export class GameEngine {
     }
   }
 
+  private maybeShowCompletionInterstitial(eventId: string): void {
+    if (!monetagAds.isInterstitialConfigured() || this.interstitialAdActive) return;
+    this.interstitialAdActive = true;
+    this.clearInputs();
+    this.emitSnapshot(true);
+
+    void monetagAds
+      .showInterstitialAd(eventId)
+      .finally(() => {
+        this.interstitialAdActive = false;
+        this.emitSnapshot(true);
+      });
+  }
+
   private recordLevelComplete(): void {
     const idx = this.levelIndex;
+    const eventId = `lvl-${idx}-${this.sessionId}-${this.levelRunSerial}`;
+
     if (!this.progress.completedLevels.includes(idx)) {
       this.progress.completedLevels.push(idx);
     }
@@ -430,7 +455,23 @@ export class GameEngine {
     if (prevBestTime === undefined || secs < prevBestTime) {
       this.progress.bestTimes[idx] = secs;
     }
+
+    // Track completed levels for the automatic 2-level interstitial rule (persisted in LocalStorage).
+    let shouldShowAd = false;
+    if (this.progress.lastInterstitialEventId !== eventId) {
+      this.progress.completedSinceLastAd += 1;
+      if (shouldTriggerInterstitial(this.progress.completedSinceLastAd)) {
+        this.progress.completedSinceLastAd = 0;
+        this.progress.lastInterstitialEventId = eventId;
+        shouldShowAd = true;
+      }
+    }
+
     saveProgress(this.progress);
+
+    if (shouldShowAd) {
+      this.maybeShowCompletionInterstitial(eventId);
+    }
   }
 
   private emitSnapshot(force: boolean): void {
@@ -451,8 +492,10 @@ export class GameEngine {
       this.progress.completedLevels.length,
       this.progress.skippedLevels.length,
       this.isTouchDevice ? 1 : 0,
-      this.sim.toastText,
+      this.toastTextKey(),
       this.bannerNotice,
+      this.interstitialAdActive ? 1 : 0,
+      this.progress.completedSinceLastAd,
     ].join('|');
 
     if (!force && key === this.lastEmittedKey) return;
@@ -484,7 +527,14 @@ export class GameEngine {
       bannerNotice: this.bannerNotice,
       isTouchDevice: this.isTouchDevice,
       skipAdConfigured: monetagAds.isRewardedConfigured(),
+      interstitialConfigured: monetagAds.isInterstitialConfigured(),
+      interstitialAdActive: this.interstitialAdActive,
+      completedSinceLastAd: this.progress.completedSinceLastAd,
     });
+  }
+
+  private toastTextKey(): string {
+    return this.sim.toastText;
   }
 
   private startLoop(): void {

@@ -80,32 +80,38 @@ Click **Deploy**. Vercel provides HTTPS automatically and works on both your `.v
 
 Ads are **disabled by default** so the game runs cleanly with zero fake advertisements.
 
-1. Sign in to your **Monetag** publisher dashboard and add your deployed Vercel domain.
-2. Create the official web ad zones you want to use (for example: **In-Page Push**, **OnClick / Popunder**, and/or a supported **Rewarded Interstitial** zone).
-3. In **Vercel → Project Settings → Environment Variables**, add:
+> **Important Monetag Platform Note:** Monetag's Promise-based SDK (`data-zone`, `data-sdk="show_<ZONE_ID>"`, `inAppSettings`, and `reward_event_type === 'valued'`) is officially documented for **Monetag Telegram Mini App (TMA)** zones. Standard website tags (OnClick/Popunder, In-Page Push, Vignette Banner, Direct Link) do **not** provide a verified `reward_event_type === 'valued'` callback for skipping levels. This app never substitutes OnClick/Popunder for rewarded ads and never fakes reward confirmation.
+
+1. Sign in to your **Monetag** publisher dashboard, add your deployed Vercel domain, and verify ownership using the **Verification Meta Tag** option.
+2. In **Vercel → Project Settings → Environment Variables**, configure only real values from your dashboard:
 
 ```env
 VITE_MONETAG_ENABLED=true
+VITE_MONETAG_VERIFICATION=YOUR_VERIFICATION_META_CONTENT
 VITE_MONETAG_SCRIPT_URL=https://YOUR_OFFICIAL_MONETAG_SCRIPT_URL
-VITE_MONETAG_INPAGE_ZONE_ID=YOUR_INPAGE_ZONE_ID
-VITE_MONETAG_ONCLICK_ZONE_ID=YOUR_ONCLICK_ZONE_ID
-VITE_MONETAG_REWARDED_ZONE_ID=YOUR_REWARDED_ZONE_ID
+VITE_MONETAG_MAIN_ZONE_ID=YOUR_NUMERIC_MAIN_ZONE_ID
+# Optional explicit SDK global name (defaults to show_<MAIN_ZONE_ID>)
+VITE_MONETAG_SDK_FN=
+# Optional separate zone IDs (NEVER use OnClick/Popunder for rewarded ads)
+VITE_MONETAG_INTERSTITIAL_ZONE_ID=
+VITE_MONETAG_REWARDED_ZONE_ID=
+# Optional In-Page Push display zone for menu/end-screen slots
+VITE_MONETAG_INPAGE_ZONE_ID=
 ```
 
-4. Redeploy in Vercel so Vite injects those values into the build.
-5. `src/game/ads.ts` will safely load your official Monetag script and display placements only on non-gameplay screens (`Main Menu`, `Level Select`, `Game Over`, `Level Completed`).
+3. Redeploy on Vercel. `vite.config.ts` injects the Monetag verification meta tag into `<head>` only when `VITE_MONETAG_VERIFICATION` is set, and `src/game/ads.ts` injects the official SDK script strictly **once**.
 
-## 7. How to Configure Skip Level Advertisement Functionality
+## 7. How the Two Full-Screen Ad Placements Work
 
-The **Skip Level** button appears in both the **Pause Menu** and **Game Over** screen:
+1. **Automatic Interstitial (Every 2 Completed Levels)** — `automatic_interstitial`
+   - Tracked in LocalStorage (`completedSinceLastAd` & `lastInterstitialEventId`) so refreshing the browser never resets the counter or repeats the same ad.
+   - Level 1 complete → no ad. Level 2 complete → In-App Interstitial (`type: 'inApp'`) on the Level Complete screen before starting the next level. Level 3 → no ad. Level 4 → ad.
+   - Gameplay inputs and `Next Level` buttons stay paused while the ad runs, and resume normally if it closes, fails, or is blocked by an ad blocker.
 
-1. Clicking **SKIP LEVEL** opens the pure white `"Skip This Level?"` confirmation dialog.
-2. Clicking **WATCH AD & SKIP** calls `skipAdController.attemptSkip()` -> `monetagAds.showRewardedAd()`.
-3. `showRewardedAd()` checks for your configured Monetag rewarded zone SDK function (`window.show_<VITE_MONETAG_REWARDED_ZONE_ID>()`), which resolves only when the ad finishes reliably.
-4. **If completed:** The current level is marked **Skipped**, the next level unlocks and saves to LocalStorage, the next level loads immediately, and `"LEVEL SKIPPED!"` appears.
-5. **If unconfigured, blocked, or failed:** No level is skipped, and the dialog displays `"Advertisement unavailable. Please try again later."` with **Retry** and **Cancel** buttons.
-
-*(If your Monetag publisher account does not currently have a rewarded format with a reliable completion callback, keep `VITE_MONETAG_REWARDED_ZONE_ID` empty so players are never falsely rewarded.)*
+2. **Skip Level Rewarded Interstitial (Manual Opt-In)** — `rewarded_skip`
+   - Clicking **SKIP LEVEL** in the **Pause Menu** or **Game Over** screen opens the pure white confirmation modal: *"Watch a full-screen advertisement to skip this level and unlock the next level."*
+   - Clicking **WATCH AD & SKIP** triggers the Monetag Rewarded Interstitial placement and unlocks the next level **only** when the SDK resolves with `result?.reward_event_type === 'valued'`.
+   - Early closes or non-valued responses do not skip the level. Unavailable or failed ads display *"Advertisement unavailable. Please try again later."* with **RETRY** and **CANCEL** buttons.
 
 ## Offline Support
 
