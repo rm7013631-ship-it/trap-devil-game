@@ -1,0 +1,6 @@
+{
+  "name": "TRAP DEVIL",
+  "description": "A minimalist 2D pixel-art troll platformer packed with unpredictable traps, sneaky doors, and 10 handcrafted levels.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
