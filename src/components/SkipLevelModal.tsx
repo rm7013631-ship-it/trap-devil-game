@@ -43,7 +43,7 @@ export function SkipLevelModal({
             </p>
             {!adConfigured && (
               <p className="text-xs text-[#B45309] bg-[#FFFBEB] border border-[#F4B942]/60 rounded px-3 py-2 mt-3">
-                Monetag rewarded interstitial ads are not configured yet. Standard website tags do not provide verified rewarded callbacks; add your official Monetag SDK script and zone ID to enable skips.
+                The Monetag Vignette Banner does not provide rewarded-ad callbacks. Add a separate supported Monetag rewarded zone ID to enable level skips.
               </p>
             )}
 

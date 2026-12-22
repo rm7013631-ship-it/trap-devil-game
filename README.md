@@ -78,12 +78,11 @@ Click **Deploy**. Vercel provides HTTPS automatically and works on both your `.v
 
 ## 6. How to Add Official Monetag Advertising Scripts
 
-Ads are **disabled by default** so the game runs cleanly with zero fake advertisements.
+The official **Monetag Vignette Banner** (`data-zone="12547327"`, `https://n6wxm.com/vignette.min.js`) and website verification meta tag (`<meta name="monetag" content="27deb1533474501ac590cf7e7e89ba52">`) are integrated directly in `index.html` so they load **once** on page load and never duplicate across levels or menus.
 
-> **Important Monetag Platform Note:** Monetag's Promise-based SDK (`data-zone`, `data-sdk="show_<ZONE_ID>"`, `inAppSettings`, and `reward_event_type === 'valued'`) is officially documented for **Monetag Telegram Mini App (TMA)** zones. Standard website tags (OnClick/Popunder, In-Page Push, Vignette Banner, Direct Link) do **not** provide a verified `reward_event_type === 'valued'` callback for skipping levels. This app never substitutes OnClick/Popunder for rewarded ads and never fakes reward confirmation.
+> **Important Monetag Platform Note:** The standard website **Vignette Banner** manages its own display cadence automatically and does **not** provide a `show_<ZONE_ID>()` Promise or `reward_event_type === 'valued'` reward callback. Monetag's Promise-based SDK (`inAppSettings` and `reward_event_type`) is officially documented for **Monetag Telegram Mini App (TMA)** zones. This app never treats the Vignette Banner as a rewarded ad and never fakes reward confirmation for Skip Level.
 
-1. Sign in to your **Monetag** publisher dashboard, add your deployed Vercel domain, and verify ownership using the **Verification Meta Tag** option.
-2. In **Vercel → Project Settings → Environment Variables**, configure only real values from your dashboard:
+To additionally configure a separate supported Monetag Promise SDK zone in **Vercel → Project Settings → Environment Variables**, supply only real values from your dashboard:
 
 ```env
 VITE_MONETAG_ENABLED=true

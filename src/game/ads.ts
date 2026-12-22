@@ -11,10 +11,14 @@
  *   `result?.reward_event_type === 'valued'`.
  * - NEVER substitutes OnClick/Popunder for rewarded full-screen ads.
  * - NEVER invents Zone IDs, SDK URLs, or fake reward confirmations.
- * - NOTE: Monetag's Promise-based SDK (`data-sdk="show_<ZONE_ID>"`, `reward_event_type`,
- *   and `inAppSettings`) is officially documented for Monetag Telegram Mini App (TMA) zones.
- *   Standard website integrations outside Telegram WebView should NOT fake rewarded callbacks.
+ * - NOTE: Standard website Monetag Vignette Banner (`https://n6wxm.com/vignette.min.js`,
+ *   zone `12547327`) is loaded ONCE inside `index.html`. It manages its own display cadence
+ *   automatically and does NOT expose a `show_<ZONE_ID>()` Promise or `reward_event_type`.
+ *   Therefore it is strictly kept SEPARATE from the Skip Level rewarded placement.
  */
+
+export const MONETAG_VIGNETTE_ZONE_ID = '12547327';
+export const MONETAG_VIGNETTE_SCRIPT_URL = 'https://n6wxm.com/vignette.min.js';
 
 export type AdPlacement = 'main_menu' | 'level_select' | 'game_over' | 'level_complete';
 export type FullScreenPlacement = 'automatic_interstitial' | 'rewarded_skip';
@@ -64,6 +68,7 @@ export interface AdResult {
     | 'duplicate'
     | 'timeout'
     | 'not_valued'
+    | 'vignette_auto_managed'
     | 'failed';
   message?: string;
 }
@@ -183,21 +188,32 @@ export class MonetagAdService {
     return this.status;
   }
 
-  /** Automatic full-screen In-App Interstitial placement check */
+  /** Automatic full-screen In-App Interstitial placement check (separate from Vignette Banner) */
   public isInterstitialConfigured(): boolean {
     return (
       this.config.enabled &&
       isNumericZoneId(this.config.interstitialZoneId) &&
+      this.config.interstitialZoneId !== MONETAG_VIGNETTE_ZONE_ID &&
       Boolean(this.getSdkFunctionName('automatic_interstitial'))
     );
   }
 
-  /** Manual Skip Level Rewarded Interstitial placement check */
+  /** Manual Skip Level Rewarded Interstitial placement check (never uses Vignette zone 12547327) */
   public isRewardedConfigured(): boolean {
     return (
       this.config.enabled &&
       isNumericZoneId(this.config.rewardedZoneId) &&
+      this.config.rewardedZoneId !== MONETAG_VIGNETTE_ZONE_ID &&
       Boolean(this.getSdkFunctionName('rewarded_skip'))
+    );
+  }
+
+  /** True when the official Monetag Vignette Banner script is present in index.html */
+  public isVignetteLoadedInDom(): boolean {
+    if (typeof document === 'undefined') return false;
+    return Boolean(
+      document.querySelector(`script[data-zone="${MONETAG_VIGNETTE_ZONE_ID}"]`) ||
+        document.querySelector(`script[src="${MONETAG_VIGNETTE_SCRIPT_URL}"]`)
     );
   }
 
@@ -250,13 +266,14 @@ export class MonetagAdService {
       try {
         const existing =
           document.querySelector('script[data-monetag-sdk="true"]') ||
-          document.querySelector(`script[src="${this.config.scriptUrl}"]`);
+          document.querySelector(`script[src="${this.config.scriptUrl}"]`) ||
+          (this.config.scriptUrl === MONETAG_VIGNETTE_SCRIPT_URL && this.isVignetteLoadedInDom());
 
         if (existing) {
           this.status =
             this.isSdkReady('rewarded_skip') || this.isSdkReady('automatic_interstitial')
               ? 'ready'
-              : 'loading';
+              : 'idle';
           resolve(this.status === 'ready');
           return;
         }
@@ -309,7 +326,11 @@ export class MonetagAdService {
    */
   public async showInterstitialAd(completionEventId: string): Promise<AdResult> {
     if (!this.isInterstitialConfigured()) {
-      return { completed: false, rewarded: false, reason: 'disabled' };
+      return {
+        completed: false,
+        rewarded: false,
+        reason: this.isVignetteLoadedInDom() ? 'vignette_auto_managed' : 'disabled',
+      };
     }
 
     if (this.interstitialInFlight || this.handledInterstitialEvents.has(completionEventId)) {

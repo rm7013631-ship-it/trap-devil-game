@@ -7,6 +7,8 @@ import { getDifficultyProfile } from './rng';
 import {
   AD_NOT_VALUED_MESSAGE,
   AD_UNAVAILABLE_MESSAGE,
+  MONETAG_VIGNETTE_SCRIPT_URL,
+  MONETAG_VIGNETTE_ZONE_ID,
   MonetagAdService,
 } from './ads';
 import { shouldTriggerInterstitial, SkipAdController } from './skipController';
@@ -368,4 +370,21 @@ test('SkipAdController never skips on failed, unavailable, or unvalued ads, and 
   const succeeded = await okController.attemptSkip(2);
   assert.equal(succeeded.skipped, true);
   assert.equal(succeeded.nextState.step, 'idle');
+});
+
+test('Vignette Banner zone 12547327 is kept separate and never grants Skip Level rewards', async () => {
+  const vignetteService = new MonetagAdService({
+    enabled: true,
+    scriptUrl: MONETAG_VIGNETTE_SCRIPT_URL,
+    mainZoneId: MONETAG_VIGNETTE_ZONE_ID,
+    sdkFunctionName: `show_${MONETAG_VIGNETTE_ZONE_ID}`,
+    interstitialZoneId: '',
+    rewardedZoneId: MONETAG_VIGNETTE_ZONE_ID,
+    inPagePushZoneId: '',
+  });
+  assert.equal(vignetteService.isRewardedConfigured(), false);
+  const res = await vignetteService.showRewardedAd('skip_level');
+  assert.equal(res.completed, false);
+  assert.equal(res.rewarded, false);
+  assert.equal(res.message, AD_UNAVAILABLE_MESSAGE);
 });
