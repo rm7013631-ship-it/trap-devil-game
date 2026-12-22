@@ -20,7 +20,7 @@ function createParticlePool(): Particle[] {
       vx: 0,
       vy: 0,
       size: 4,
-      color: PALETTE.impBody,
+      color: PALETTE.playerBody,
       life: 0,
       maxLife: 0.4,
       gravity: 500,
@@ -286,8 +286,8 @@ function killPlayer(sim: SimState, cause: string): void {
 
   const cx = p.x + p.w * 0.5;
   const cy = p.y + p.h * 0.5;
-  spawnBurst(sim, cx, cy, 18, PALETTE.impBody, 90, 290, 720, 4, 8, 0.35, 0.72);
-  spawnBurst(sim, cx, cy, 10, PALETTE.impCream, 60, 210, 620, 3, 6, 0.28, 0.58);
+  spawnBurst(sim, cx, cy, 18, PALETTE.playerBody, 90, 290, 720, 4, 8, 0.35, 0.72);
+  spawnBurst(sim, cx, cy, 10, PALETTE.playerHighlight, 60, 210, 620, 3, 6, 0.28, 0.58);
   spawnBurst(sim, cx, cy, 8, PALETTE.spikeFill, 80, 250, 700, 3, 5, 0.25, 0.52);
 }
 
@@ -367,7 +367,7 @@ function updatePlatforms(sim: SimState, dt: number): void {
         if (plat.triggerTimer >= delay) {
           if (plat.active) {
             plat.active = false;
-            spawnBurst(sim, plat.curX + plat.w * 0.5, plat.curY + 18, 12, PALETTE.stoneTop, 40, 150, 420, 3, 6, 0.25, 0.5);
+            spawnBurst(sim, plat.curX + plat.w * 0.5, plat.curY + 18, 12, PALETTE.platformBody, 40, 150, 420, 3, 6, 0.25, 0.5);
           }
           plat.alpha = Math.max(0, plat.alpha - dt * 5.2);
           plat.visible = plat.alpha > 0.02;
@@ -400,7 +400,7 @@ function updatePlatforms(sim: SimState, dt: number): void {
           if (plat.active) {
             plat.active = false;
             sim.shakeTrauma = Math.max(sim.shakeTrauma, 0.25);
-            spawnBurst(sim, plat.curX + plat.w * 0.5, plat.curY + plat.h * 0.5, 10, PALETTE.stoneBody, 40, 140, 500, 3, 5, 0.25, 0.5);
+            spawnBurst(sim, plat.curX + plat.w * 0.5, plat.curY + plat.h * 0.5, 10, PALETTE.platformBody, 40, 140, 500, 3, 5, 0.25, 0.5);
           }
           plat.vy = 540;
           plat.curY += plat.vy * dt;
@@ -425,7 +425,7 @@ function updatePlatforms(sim: SimState, dt: number): void {
           sim.pendingSounds.push('fake_door');
           sim.shakeTrauma = Math.max(sim.shakeTrauma, 0.35);
           showToast(sim, 'Fake floor!', 1.0);
-          spawnBurst(sim, plat.curX + plat.w * 0.5, plat.curY + 10, 14, PALETTE.stoneTop, 60, 190, 480, 3, 6, 0.25, 0.55);
+          spawnBurst(sim, plat.curX + plat.w * 0.5, plat.curY + 10, 14, PALETTE.platformTop, 60, 190, 480, 3, 6, 0.25, 0.55);
         }
       } else {
         plat.alpha = Math.max(0, plat.alpha - dt * 4.2);
@@ -455,7 +455,7 @@ function updatePlatforms(sim: SimState, dt: number): void {
             plat.vy = 0;
             sim.pendingSounds.push('thud');
             sim.shakeTrauma = Math.max(sim.shakeTrauma, 0.58);
-            spawnBurst(sim, plat.curX + plat.w * 0.5, plat.curY + plat.h, 14, PALETTE.stoneTop, 60, 220, 420, 3, 6, 0.25, 0.5);
+            spawnBurst(sim, plat.curX + plat.w * 0.5, plat.curY + plat.h, 14, PALETTE.platformBody, 60, 220, 420, 3, 6, 0.25, 0.5);
           } else {
             plat.vy = fallSpeed;
             plat.curY = nextY;
@@ -601,8 +601,8 @@ function updateDoors(sim: SimState, dt: number): void {
           sim.status = 'levelcomplete';
           sim.progress = 100;
           sim.pendingSounds.push('complete');
-          spawnBurst(sim, door.curX + door.w * 0.5, door.curY + door.h * 0.4, 24, PALETTE.doorGlow, 80, 260, 260, 3, 7, 0.4, 0.85);
-          spawnBurst(sim, door.curX + door.w * 0.5, door.curY + door.h * 0.4, 14, PALETTE.impCream, 60, 210, 200, 3, 6, 0.35, 0.7);
+          spawnBurst(sim, door.curX + door.w * 0.5, door.curY + door.h * 0.4, 24, PALETTE.doorInner, 80, 260, 260, 3, 7, 0.4, 0.85);
+          spawnBurst(sim, door.curX + door.w * 0.5, door.curY + door.h * 0.4, 14, PALETTE.primary, 60, 210, 200, 3, 6, 0.35, 0.7);
         }
       }
     }
@@ -655,7 +655,7 @@ function updatePlayerPhysics(sim: SimState, input: InputState, dt: number): void
     p.scaleX = 0.82;
     p.scaleY = 1.22;
     sim.pendingSounds.push('jump');
-    spawnDirectionalDust(sim, p.x + p.w * 0.5, p.y + p.h, 5, PALETTE.stoneTop);
+    spawnDirectionalDust(sim, p.x + p.w * 0.5, p.y + p.h, 5, '#BBBBBB');
   }
 
   // Variable jump height cut on early release
@@ -700,7 +700,7 @@ function updatePlayerPhysics(sim: SimState, input: InputState, dt: number): void
           p.scaleX = 1.24;
           p.scaleY = 0.76;
           sim.pendingSounds.push('land');
-          spawnDirectionalDust(sim, p.x + p.w * 0.5, p.y + p.h, 4, PALETTE.stoneTop);
+          spawnDirectionalDust(sim, p.x + p.w * 0.5, p.y + p.h, 4, '#BBBBBB');
         }
         p.vy = 0;
         p.onGround = true;

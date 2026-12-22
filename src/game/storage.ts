@@ -1,46 +1,83 @@
 import type { SaveProgress } from './types';
 
-const STORAGE_KEY = 'trap_devil_progress_v1';
+const STORAGE_KEY = 'trap_devil_save_v2';
 
 export const DEFAULT_SAVE: SaveProgress = {
   unlockedLevel: 0,
   completedLevels: [],
+  skippedLevels: [],
   bestDeaths: {},
   bestTimes: {},
   totalDeaths: 0,
-  muted: false,
+  sfxEnabled: true,
+  musicEnabled: true,
+  sfxVolume: 0.85,
+  musicVolume: 0.35,
 };
+
+/** Safe in-memory fallback when LocalStorage is blocked or unavailable */
+let memoryFallback: SaveProgress | null = null;
+
+function clamp01(n: unknown, fallback: number): number {
+  if (typeof n !== 'number' || !Number.isFinite(n)) return fallback;
+  return Math.max(0, Math.min(1, n));
+}
+
+function normalize(raw: Partial<SaveProgress>): SaveProgress {
+  return {
+    unlockedLevel: typeof raw.unlockedLevel === 'number' ? Math.max(0, Math.floor(raw.unlockedLevel)) : 0,
+    completedLevels: Array.isArray(raw.completedLevels)
+      ? Array.from(new Set(raw.completedLevels.filter((n) => typeof n === 'number')))
+      : [],
+    skippedLevels: Array.isArray(raw.skippedLevels)
+      ? Array.from(new Set(raw.skippedLevels.filter((n) => typeof n === 'number')))
+      : [],
+    bestDeaths: raw.bestDeaths && typeof raw.bestDeaths === 'object' ? { ...raw.bestDeaths } : {},
+    bestTimes: raw.bestTimes && typeof raw.bestTimes === 'object' ? { ...raw.bestTimes } : {},
+    totalDeaths: typeof raw.totalDeaths === 'number' ? Math.max(0, Math.floor(raw.totalDeaths)) : 0,
+    sfxEnabled: typeof raw.sfxEnabled === 'boolean' ? raw.sfxEnabled : DEFAULT_SAVE.sfxEnabled,
+    musicEnabled: typeof raw.musicEnabled === 'boolean' ? raw.musicEnabled : DEFAULT_SAVE.musicEnabled,
+    sfxVolume: clamp01(raw.sfxVolume, DEFAULT_SAVE.sfxVolume),
+    musicVolume: clamp01(raw.musicVolume, DEFAULT_SAVE.musicVolume),
+  };
+}
 
 export function loadProgress(): SaveProgress {
   if (typeof window === 'undefined') return { ...DEFAULT_SAVE };
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { ...DEFAULT_SAVE };
-    const parsed = JSON.parse(raw) as Partial<SaveProgress>;
-    return {
-      unlockedLevel: typeof parsed.unlockedLevel === 'number' ? Math.max(0, Math.floor(parsed.unlockedLevel)) : 0,
-      completedLevels: Array.isArray(parsed.completedLevels) ? parsed.completedLevels.filter((n) => typeof n === 'number') : [],
-      bestDeaths: parsed.bestDeaths && typeof parsed.bestDeaths === 'object' ? parsed.bestDeaths : {},
-      bestTimes: parsed.bestTimes && typeof parsed.bestTimes === 'object' ? parsed.bestTimes : {},
-      totalDeaths: typeof parsed.totalDeaths === 'number' ? Math.max(0, Math.floor(parsed.totalDeaths)) : 0,
-      muted: Boolean(parsed.muted),
-    };
+    if (!raw) {
+      return memoryFallback ? { ...memoryFallback } : { ...DEFAULT_SAVE };
+    }
+    return normalize(JSON.parse(raw) as Partial<SaveProgress>);
   } catch {
-    return { ...DEFAULT_SAVE };
+    return memoryFallback ? { ...memoryFallback } : { ...DEFAULT_SAVE };
   }
 }
 
 export function saveProgress(progress: SaveProgress): void {
+  const safe = normalize(progress);
+  memoryFallback = safe;
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(safe));
   } catch {
-    // Ignore storage quota or privacy-mode errors gracefully
+    // Gracefully keep memoryFallback if LocalStorage is unavailable or full
   }
 }
 
-export function resetProgress(): SaveProgress {
-  const clean: SaveProgress = { ...DEFAULT_SAVE, completedLevels: [], bestDeaths: {}, bestTimes: {} };
+export function resetProgress(preserveAudio?: Partial<SaveProgress>): SaveProgress {
+  const clean: SaveProgress = {
+    ...DEFAULT_SAVE,
+    completedLevels: [],
+    skippedLevels: [],
+    bestDeaths: {},
+    bestTimes: {},
+    sfxEnabled: preserveAudio?.sfxEnabled ?? DEFAULT_SAVE.sfxEnabled,
+    musicEnabled: preserveAudio?.musicEnabled ?? DEFAULT_SAVE.musicEnabled,
+    sfxVolume: preserveAudio?.sfxVolume ?? DEFAULT_SAVE.sfxVolume,
+    musicVolume: preserveAudio?.musicVolume ?? DEFAULT_SAVE.musicVolume,
+  };
   saveProgress(clean);
   return clean;
 }

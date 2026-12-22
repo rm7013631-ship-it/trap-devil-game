@@ -8,13 +8,13 @@ export type GameMode =
 
 export type PlatformKind =
   | 'solid'
-  | 'vanish'       // Disappears abruptly on trigger
-  | 'collapse'     // Shakes when stepped on, then falls away
-  | 'fake'         // Looks solid, drops/fades the instant player touches it (with subtle tell)
-  | 'falling'      // Falling ceiling / crusher slab
-  | 'moving'       // Oscillating moving platform
-  | 'wall'         // Sudden moving wall / piston that slides into place
-  | 'invisible_hole'; // Looks solid until triggered, then reveals an empty pit
+  | 'vanish'
+  | 'collapse'
+  | 'fake'
+  | 'falling'
+  | 'moving'
+  | 'wall'
+  | 'invisible_hole';
 
 export interface PlatformDef {
   id: string;
@@ -23,18 +23,13 @@ export interface PlatformDef {
   w: number;
   h: number;
   kind: PlatformKind;
-  /** Optional trigger threshold: when player's center X passes triggerX (or enters triggerRect) */
   triggerX?: number;
   triggerRect?: { x: number; y: number; w: number; h: number };
-  /** Delay before collapse/drop after trigger (seconds) */
   delay?: number;
-  /** Movement target or patrol offset */
   dx?: number;
   dy?: number;
   speed?: number;
-  /** For falling ceilings: wait at bottom, then optional reset? */
   fallSpeed?: number;
-  /** Optional visual tell override (subtle crack/pebble/glint) */
   tell?: 'crack' | 'shimmer' | 'pebble' | 'seam' | 'none';
 }
 
@@ -45,14 +40,14 @@ export interface PlatformRuntime extends PlatformDef {
   prevY: number;
   vx: number;
   vy: number;
-  active: boolean;      // Whether solid collision is enabled
+  active: boolean;
   visible: boolean;
   triggered: boolean;
   triggerTimer: number;
   shakeTimer: number;
   alpha: number;
-  phase: number;        // For moving oscillation
-  completed: boolean;   // For one-shot sliding walls/ceilings
+  phase: number;
+  completed: boolean;
 }
 
 export type SpikeDir = 'up' | 'down' | 'left' | 'right';
@@ -64,14 +59,11 @@ export interface SpikeDef {
   w: number;
   h: number;
   dir: SpikeDir;
-  /** Hidden initially until triggered? */
   hidden?: boolean;
   triggerX?: number;
   triggerRect?: { x: number; y: number; w: number; h: number };
   delay?: number;
-  /** Pop-up animation distance (defaults to h or w) */
   popDistance?: number;
-  /** Patrol / moving spike */
   dx?: number;
   dy?: number;
   speed?: number;
@@ -83,7 +75,7 @@ export interface SpikeRuntime extends SpikeDef {
   revealed: boolean;
   triggered: boolean;
   triggerTimer: number;
-  popProgress: number; // 0 = retracted, 1 = fully extended
+  popProgress: number;
   phase: number;
 }
 
@@ -94,12 +86,9 @@ export interface DoorDef {
   w: number;
   h: number;
   fake?: boolean;
-  /** When player gets within triggerDistance of the door, trigger troll action */
   triggerX?: number;
-  /** Shift real door slightly to dodge player once! */
   dodgeToX?: number;
   dodgeToY?: number;
-  /** Trigger other platform/spike ids when approaching this door */
   triggersIds?: string[];
 }
 
@@ -108,8 +97,8 @@ export interface DoorRuntime extends DoorDef {
   curY: number;
   triggered: boolean;
   dodged: boolean;
-  openAnim: number; // 0..1
-  laughTimer: number; // For fake door smirk flash
+  openAnim: number;
+  laughTimer: number;
   revealFake: boolean;
 }
 
@@ -125,7 +114,7 @@ export interface TorchDef {
 }
 
 export interface LevelDef {
-  index: number; // 0-based
+  index: number;
   title: string;
   subtitle: string;
   worldWidth: number;
@@ -196,7 +185,8 @@ export type SoundEvent =
   | 'fake_door'
   | 'complete'
   | 'thud'
-  | 'button';
+  | 'button'
+  | 'skip';
 
 export interface SimState {
   level: LevelDef;
@@ -216,7 +206,7 @@ export interface SimState {
   hearts: number;
   maxHearts: number;
   deathsThisLevel: number;
-  progress: number; // 0..100
+  progress: number;
   status: 'playing' | 'dying' | 'respawning' | 'levelcomplete' | 'gameover';
   toastText: string;
   toastTimer: number;
@@ -225,33 +215,42 @@ export interface SimState {
 }
 
 export interface SaveProgress {
-  unlockedLevel: number; // highest 0-based level index unlocked
+  unlockedLevel: number;
   completedLevels: number[];
+  skippedLevels: number[];
   bestDeaths: Record<number, number>;
   bestTimes: Record<number, number>;
   totalDeaths: number;
-  muted: boolean;
+  sfxEnabled: boolean;
+  musicEnabled: boolean;
+  sfxVolume: number;   // 0..1
+  musicVolume: number; // 0..1
 }
 
 export interface GameSnapshot {
   mode: GameMode;
   levelIndex: number;
-  levelCount: number;
   levelTitle: string;
   levelSubtitle: string;
+  difficultyTier: string;
   hearts: number;
   maxHearts: number;
   deathsThisLevel: number;
   totalDeaths: number;
   levelTime: number;
   progress: number;
-  muted: boolean;
+  sfxEnabled: boolean;
+  musicEnabled: boolean;
+  sfxVolume: number;
+  musicVolume: number;
   unlockedLevel: number;
   completedLevels: number[];
+  skippedLevels: number[];
   bestDeaths: Record<number, number>;
   bestTimes: Record<number, number>;
   deathCause: string;
   toastText: string;
+  bannerNotice: string;
   isTouchDevice: boolean;
-  hasNextLevel: boolean;
+  skipAdConfigured: boolean;
 }

@@ -1,6 +1,7 @@
+import { monetagAds } from './ads';
 import { SoundEngine } from './audio';
 import { PHYSICS } from './constants';
-import { getLevel, getLevelCount } from './levels';
+import { getDifficultyTier, getLevel, levelManager } from './levelManager';
 import { createSimState, respawnSim, stepSim } from './physics';
 import { renderGame } from './renderer';
 import { loadProgress, resetProgress, saveProgress } from './storage';
@@ -26,8 +27,9 @@ export class GameEngine {
   private lastEmittedKey = '';
   private isTouchDevice = false;
   private modalFrameDirty = true;
+  private bannerNotice = '';
+  private bannerTimer: number | null = null;
 
-  // Unified input hub (keyboard + touch buttons)
   private keysHeld = new Set<string>();
   private touchHeld = { left: false, right: false, jump: false };
   private jumpQueuedPress = false;
@@ -43,18 +45,27 @@ export class GameEngine {
     this.ctx = context;
     this.listener = listener;
     this.progress = loadProgress();
-    this.sound = new SoundEngine(this.progress.muted);
+    this.sound = new SoundEngine({
+      sfxEnabled: this.progress.sfxEnabled,
+      musicEnabled: this.progress.musicEnabled,
+      sfxVolume: this.progress.sfxVolume,
+      musicVolume: this.progress.musicVolume,
+    });
     this.isTouchDevice = this.detectTouch();
 
-    this.levelIndex = Math.min(this.progress.unlockedLevel, getLevelCount() - 1);
-    this.sim = createSimState(getLevel(0));
+    // Infinite progression — never clamps to a hardcoded maximum level!
+    this.levelIndex = Math.max(0, this.progress.unlockedLevel);
+    this.sim = createSimState(getLevel(this.levelIndex));
 
-    // Check ?autostart=1 for instant gameplay entry
+    monetagAds.loadOfficialScript();
+
     const params = new URLSearchParams(window.location.search);
     if (params.get('autostart') === '1') {
+      const requested = Number(params.get('level'));
+      const startIdx = Number.isFinite(requested) && requested >= 1 ? Math.floor(requested) - 1 : 0;
       this.mode = 'playing';
-      this.sim = createSimState(getLevel(0));
-      this.levelIndex = 0;
+      this.levelIndex = startIdx;
+      this.sim = createSimState(getLevel(startIdx));
     }
 
     this.syncBodyState();
@@ -79,6 +90,17 @@ export class GameEngine {
     else if (this.mode === 'playing') document.body.dataset.state = 'playing';
     else if (this.mode === 'paused') document.body.dataset.state = 'paused';
     else document.body.dataset.state = 'gameover';
+  }
+
+  private showBannerNotice(text: string): void {
+    this.bannerNotice = text;
+    if (this.bannerTimer !== null) window.clearTimeout(this.bannerTimer);
+    this.emitSnapshot(true);
+    this.bannerTimer = window.setTimeout(() => {
+      this.bannerNotice = '';
+      this.bannerTimer = null;
+      this.emitSnapshot(true);
+    }, 2200);
   }
 
   private setupResize(): void {
@@ -122,8 +144,8 @@ export class GameEngine {
 
   private onKeyDown = (e: KeyboardEvent): void => {
     this.sound.unlock();
-
     const code = e.code;
+
     if (
       code === 'Space' ||
       code === 'ArrowLeft' ||
@@ -135,13 +157,13 @@ export class GameEngine {
     }
 
     if (code === 'KeyM' && !e.repeat) {
-      this.toggleMute();
+      this.toggleSfx();
       return;
     }
 
     if (this.mode === 'title') {
       if ((code === 'Enter' || code === 'Space') && !e.repeat) {
-        this.startPlay(0);
+        this.startPlay(this.progress.unlockedLevel);
       }
       return;
     }
@@ -158,13 +180,6 @@ export class GameEngine {
     if (this.mode === 'gameover') {
       if ((code === 'Enter' || code === 'Space' || code === 'KeyR') && !e.repeat) {
         this.restartLevel();
-      }
-      return;
-    }
-
-    if (this.mode === 'victory') {
-      if ((code === 'Enter' || code === 'Space') && !e.repeat) {
-        this.startPlay(0);
       }
       return;
     }
@@ -215,11 +230,13 @@ export class GameEngine {
 
   public destroy(): void {
     if (this.rafId !== null) cancelAnimationFrame(this.rafId);
+    if (this.bannerTimer !== null) window.clearTimeout(this.bannerTimer);
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('blur', this.onBlur);
     document.removeEventListener('visibilitychange', this.onVisibilityChange);
     this.cleanupResize();
+    this.sound.destroy();
   }
 
   private sampleInput(): InputState {
@@ -253,10 +270,11 @@ export class GameEngine {
   public startPlay(levelIdx?: number): void {
     this.sound.unlock();
     this.sound.play('button');
-    const target = levelIdx !== undefined ? Math.max(0, Math.min(getLevelCount() - 1, levelIdx)) : this.levelIndex;
+    const target = levelIdx !== undefined ? Math.max(0, Math.floor(levelIdx)) : this.levelIndex;
     this.levelIndex = target;
     this.sim = createSimState(getLevel(target));
     this.mode = 'playing';
+    this.modalFrameDirty = true;
     this.clearInputs();
     this.syncBodyState();
     this.emitSnapshot(true);
@@ -269,6 +287,7 @@ export class GameEngine {
     this.sound.play('button');
     this.sim = createSimState(getLevel(this.levelIndex));
     this.mode = 'playing';
+    this.modalFrameDirty = true;
     this.clearInputs();
     this.syncBodyState();
     this.emitSnapshot(true);
@@ -282,16 +301,26 @@ export class GameEngine {
     this.emitSnapshot(true);
   }
 
+  /** Infinite progression — always generates the next level using the template library */
   public nextLevel(): void {
-    this.sound.unlock();
-    this.sound.play('button');
-    if (this.levelIndex + 1 >= getLevelCount()) {
-      this.mode = 'victory';
-      this.syncBodyState();
-      this.emitSnapshot(true);
-      return;
-    }
     this.startPlay(this.levelIndex + 1);
+  }
+
+  /** Called ONLY after a verified rewarded advertisement completion callback succeeds */
+  public applyVerifiedSkip(levelIdx: number): void {
+    this.sound.unlock();
+    this.sound.play('skip');
+
+    if (!this.progress.completedLevels.includes(levelIdx) && !this.progress.skippedLevels.includes(levelIdx)) {
+      this.progress.skippedLevels.push(levelIdx);
+    }
+    if (this.progress.unlockedLevel < levelIdx + 1) {
+      this.progress.unlockedLevel = levelIdx + 1;
+    }
+    saveProgress(this.progress);
+
+    this.startPlay(levelIdx + 1);
+    this.showBannerNotice('LEVEL SKIPPED!');
   }
 
   public goToTitle(): void {
@@ -299,6 +328,7 @@ export class GameEngine {
     this.sound.play('button');
     this.mode = 'title';
     this.sim = createSimState(getLevel(0));
+    this.modalFrameDirty = true;
     this.clearInputs();
     this.syncBodyState();
     this.emitSnapshot(true);
@@ -309,6 +339,7 @@ export class GameEngine {
     if (this.mode === 'playing') {
       this.sound.play('button');
       this.mode = 'paused';
+      this.modalFrameDirty = true;
       this.clearInputs();
     } else if (this.mode === 'paused') {
       this.sound.play('button');
@@ -319,10 +350,38 @@ export class GameEngine {
     this.emitSnapshot(true);
   }
 
-  public toggleMute(): void {
+  public toggleSfx(): void {
     this.sound.unlock();
-    const muted = this.sound.toggleMute();
-    this.progress.muted = muted;
+    const next = !this.progress.sfxEnabled;
+    this.progress.sfxEnabled = next;
+    this.sound.setSfxEnabled(next);
+    saveProgress(this.progress);
+    this.emitSnapshot(true);
+  }
+
+  public toggleMusic(): void {
+    this.sound.unlock();
+    const next = !this.progress.musicEnabled;
+    this.progress.musicEnabled = next;
+    this.sound.setMusicEnabled(next);
+    saveProgress(this.progress);
+    this.emitSnapshot(true);
+  }
+
+  public setSfxVolume(vol: number): void {
+    this.sound.unlock();
+    const clamped = Math.max(0, Math.min(1, vol));
+    this.progress.sfxVolume = clamped;
+    this.sound.setSfxVolume(clamped);
+    saveProgress(this.progress);
+    this.emitSnapshot(true);
+  }
+
+  public setMusicVolume(vol: number): void {
+    this.sound.unlock();
+    const clamped = Math.max(0, Math.min(1, vol));
+    this.progress.musicVolume = clamped;
+    this.sound.setMusicVolume(clamped);
     saveProgress(this.progress);
     this.emitSnapshot(true);
   }
@@ -330,10 +389,10 @@ export class GameEngine {
   public resetAllProgress(): void {
     this.sound.unlock();
     this.sound.play('button');
-    this.progress = resetProgress();
-    this.progress.muted = this.sound.isMuted();
-    saveProgress(this.progress);
+    this.progress = resetProgress(this.progress);
+    levelManager.clearCache();
     this.levelIndex = 0;
+    this.sim = createSimState(getLevel(0));
     this.emitSnapshot(true);
   }
 
@@ -356,7 +415,9 @@ export class GameEngine {
     if (!this.progress.completedLevels.includes(idx)) {
       this.progress.completedLevels.push(idx);
     }
-    if (idx + 1 < getLevelCount() && this.progress.unlockedLevel < idx + 1) {
+    this.progress.skippedLevels = this.progress.skippedLevels.filter((n) => n !== idx);
+
+    if (this.progress.unlockedLevel < idx + 1) {
       this.progress.unlockedLevel = idx + 1;
     }
     const deaths = this.sim.deathsThisLevel;
@@ -382,11 +443,16 @@ export class GameEngine {
       this.progress.totalDeaths,
       this.sim.progress,
       roundedTime,
-      this.sound.isMuted() ? 1 : 0,
+      this.progress.sfxEnabled ? 1 : 0,
+      this.progress.musicEnabled ? 1 : 0,
+      Math.round(this.progress.sfxVolume * 100),
+      Math.round(this.progress.musicVolume * 100),
       this.progress.unlockedLevel,
       this.progress.completedLevels.length,
+      this.progress.skippedLevels.length,
       this.isTouchDevice ? 1 : 0,
       this.sim.toastText,
+      this.bannerNotice,
     ].join('|');
 
     if (!force && key === this.lastEmittedKey) return;
@@ -395,24 +461,29 @@ export class GameEngine {
     this.listener({
       mode: this.mode,
       levelIndex: this.levelIndex,
-      levelCount: getLevelCount(),
       levelTitle: this.sim.level.title,
       levelSubtitle: this.sim.level.subtitle,
+      difficultyTier: getDifficultyTier(this.levelIndex),
       hearts: this.sim.hearts,
       maxHearts: this.sim.maxHearts,
       deathsThisLevel: this.sim.deathsThisLevel,
       totalDeaths: this.progress.totalDeaths,
       levelTime: this.sim.levelTimer,
       progress: this.sim.progress,
-      muted: this.sound.isMuted(),
+      sfxEnabled: this.progress.sfxEnabled,
+      musicEnabled: this.progress.musicEnabled,
+      sfxVolume: this.progress.sfxVolume,
+      musicVolume: this.progress.musicVolume,
       unlockedLevel: this.progress.unlockedLevel,
       completedLevels: [...this.progress.completedLevels],
+      skippedLevels: [...this.progress.skippedLevels],
       bestDeaths: { ...this.progress.bestDeaths },
       bestTimes: { ...this.progress.bestTimes },
       deathCause: this.sim.player.deathCause,
       toastText: this.sim.toastText,
+      bannerNotice: this.bannerNotice,
       isTouchDevice: this.isTouchDevice,
-      hasNextLevel: this.levelIndex + 1 < getLevelCount(),
+      skipAdConfigured: monetagAds.isRewardedConfigured(),
     });
   }
 
@@ -424,14 +495,12 @@ export class GameEngine {
       const dt = Math.min(PHYSICS.MAX_DT, Math.max(0, rawDt));
 
       if (this.mode === 'title') {
-        // Diegetic idle world animation behind the title overlay
         this.sim.time += dt;
         this.sim.player.blinkTimer -= dt;
         if (this.sim.player.blinkTimer < -0.11) {
           this.sim.player.blinkTimer = 2.6 + Math.random() * 2;
         }
-        // Subtle idle camera sway toward the glowing exit door
-        this.sim.cameraX = Math.max(0, Math.sin(this.sim.time * 0.28) * 18 + 18);
+        this.sim.cameraX = Math.max(0, Math.sin(this.sim.time * 0.28) * 16 + 16);
         renderGame(this.ctx, this.sim, this.width, this.height);
       } else if (this.mode === 'playing') {
         const input = this.sampleInput();
@@ -440,7 +509,7 @@ export class GameEngine {
 
         if (this.sim.status === 'levelcomplete') {
           this.recordLevelComplete();
-          this.mode = this.levelIndex + 1 >= getLevelCount() ? 'victory' : 'levelcomplete';
+          this.mode = 'levelcomplete';
           this.modalFrameDirty = true;
           this.syncBodyState();
           this.emitSnapshot(true);

@@ -24,77 +24,33 @@ function drawRoundedRect(
 }
 
 function drawBackground(ctx: CanvasRenderingContext2D, sim: SimState, vw: number, vh: number): void {
-  // Fast flat atmospheric bands (zero per-frame gradient allocation for 60fps on mobile)
-  ctx.fillStyle = '#0f0d17';
-  ctx.fillRect(0, 0, vw, vh * 0.36);
-  ctx.fillStyle = '#14111f';
-  ctx.fillRect(0, vh * 0.36, vw, vh * 0.32);
-  ctx.fillStyle = '#191526';
-  ctx.fillRect(0, vh * 0.68, vw, vh * 0.34);
+  // STRICT PURE WHITE #FFFFFF background across every level and screen
+  ctx.fillStyle = PALETTE.bgPure;
+  ctx.fillRect(0, 0, vw, vh);
 
-  // Far parallax geometric monolith arches
-  const farOffset = -(sim.cameraX * 0.16) % 240;
-  ctx.fillStyle = '#1b1729';
-  for (let x = farOffset - 240; x < vw + 240; x += 240) {
-    ctx.fillRect(Math.round(x), 60, 44, vh);
-    ctx.fillRect(Math.round(x) + 44, 60, 110, 28);
-    // Subtle window cutout
-    ctx.fillStyle = '#13101d';
-    ctx.fillRect(Math.round(x) + 12, 110, 20, 44);
-    ctx.fillStyle = '#1b1729';
-  }
-
-  // Mid parallax subtle stone pillars
-  const midOffset = -(sim.cameraX * 0.34) % 340;
-  ctx.fillStyle = '#201b30';
-  for (let x = midOffset - 340; x < vw + 340; x += 340) {
+  // Ultra-subtle light-grey geometric parallax silhouettes for depth while staying pure white
+  const farOffset = -(sim.cameraX * 0.14) % 280;
+  ctx.fillStyle = PALETTE.bgParallaxFar;
+  for (let x = farOffset - 280; x < vw + 280; x += 280) {
     const rx = Math.round(x);
-    ctx.fillRect(rx + 100, 110, 26, vh);
-    ctx.fillRect(rx + 92, 110, 42, 12);
-    ctx.fillRect(rx + 92, 260, 42, 10);
+    ctx.fillRect(rx, 80, 48, vh);
+    ctx.fillRect(rx + 48, 80, 120, 22);
   }
 
-  // Drifting ambient cavern dust motes (lightweight pixel squares)
-  ctx.fillStyle = 'rgba(254, 243, 199, 0.14)';
-  for (let i = 0; i < 12; i++) {
-    const mx = ((i * 113 + sim.time * (8 + (i % 3) * 4) - sim.cameraX * 0.25) % (vw + 40) + (vw + 40)) % (vw + 40) - 20;
-    const my = ((i * 73 + Math.sin(sim.time * 0.8 + i) * 16) % Math.max(80, vh - 80)) + 40;
-    ctx.fillRect(Math.round(mx), Math.round(my), i % 3 === 0 ? 3 : 2, i % 3 === 0 ? 3 : 2);
+  const midOffset = -(sim.cameraX * 0.28) % 380;
+  ctx.fillStyle = PALETTE.bgParallaxMid;
+  for (let x = midOffset - 380; x < vw + 380; x += 380) {
+    const rx = Math.round(x);
+    ctx.fillRect(rx + 120, 150, 20, vh);
+    ctx.fillRect(rx + 112, 150, 36, 10);
   }
-}
 
-function drawTorches(ctx: CanvasRenderingContext2D, sim: SimState): void {
-  const torches = sim.level.torches;
-  if (!torches) return;
-  for (const t of torches) {
-    const flicker = Math.sin(sim.time * 13 + t.x) * 2 + Math.cos(sim.time * 23 + t.y) * 1.2;
-    // Crisp stepped pixel-art amber glow (way faster than radial gradients & authentic!)
-    ctx.fillStyle = 'rgba(245, 158, 11, 0.055)';
-    ctx.beginPath();
-    ctx.arc(t.x, t.y - 6, 68 + flicker * 2, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = 'rgba(251, 191, 36, 0.10)';
-    ctx.beginPath();
-    ctx.arc(t.x, t.y - 6, 36 + flicker, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = 'rgba(254, 243, 199, 0.12)';
-    ctx.beginPath();
-    ctx.arc(t.x, t.y - 6, 18 + flicker * 0.5, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Wall bracket & wooden handle
-    ctx.fillStyle = '#474263';
-    ctx.fillRect(t.x - 6, t.y + 4, 12, 4);
-    ctx.fillStyle = '#6b4226';
-    ctx.fillRect(t.x - 3, t.y - 2, 6, 16);
-
-    // Pixel flame
-    ctx.fillStyle = PALETTE.torchFlame;
-    ctx.fillRect(t.x - 5, t.y - 11 - flicker * 0.5, 10, 10 + flicker * 0.5);
-    ctx.fillStyle = PALETTE.torchCore;
-    ctx.fillRect(t.x - 3, t.y - 8 - flicker * 0.4, 6, 6);
+  // Minimal floating subtle dust specs
+  ctx.fillStyle = PALETTE.bgMote;
+  for (let i = 0; i < 10; i++) {
+    const mx = ((i * 127 + sim.time * (6 + (i % 3) * 3) - sim.cameraX * 0.22) % (vw + 40) + (vw + 40)) % (vw + 40) - 20;
+    const my = ((i * 71 + Math.sin(sim.time * 0.7 + i) * 14) % Math.max(80, vh - 80)) + 40;
+    ctx.fillRect(Math.round(mx), Math.round(my), 3, 3);
   }
 }
 
@@ -105,17 +61,17 @@ function drawSigns(ctx: CanvasRenderingContext2D, sim: SimState): void {
   ctx.textAlign = 'center';
   for (const s of signs) {
     // Post
-    ctx.fillStyle = '#3b334f';
+    ctx.fillStyle = '#B8B8B8';
     ctx.fillRect(s.x - 2, s.y - 34, 4, 34);
-    // Board
-    ctx.fillStyle = '#2b2540';
-    ctx.fillRect(s.x - 22, s.y - 52, 44, 22);
-    ctx.strokeStyle = '#565078';
+    // Clean white signboard with crisp border
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(s.x - 26, s.y - 54, 52, 22);
+    ctx.strokeStyle = '#222222';
     ctx.lineWidth = 2;
-    ctx.strokeRect(s.x - 22, s.y - 52, 44, 22);
-    // Text
-    ctx.fillStyle = '#fef3c7';
-    ctx.fillText(s.text, s.x, s.y - 37);
+    ctx.strokeRect(s.x - 26, s.y - 54, 52, 22);
+    // Dark ink label
+    ctx.fillStyle = PALETTE.text;
+    ctx.fillText(s.text, s.x, s.y - 39);
   }
 }
 
@@ -126,7 +82,7 @@ function drawMovingTrack(ctx: CanvasRenderingContext2D, plat: PlatformRuntime): 
   const ex = sx + (plat.dx ?? 0);
   const ey = sy + (plat.dy ?? 0);
   ctx.save();
-  ctx.strokeStyle = 'rgba(154, 150, 186, 0.28)';
+  ctx.strokeStyle = '#D4D4D4';
   ctx.lineWidth = 3;
   ctx.setLineDash([6, 6]);
   ctx.beginPath();
@@ -134,8 +90,7 @@ function drawMovingTrack(ctx: CanvasRenderingContext2D, plat: PlatformRuntime): 
   ctx.lineTo(ex, ey);
   ctx.stroke();
   ctx.setLineDash([]);
-  // Anchor rivets
-  ctx.fillStyle = '#565078';
+  ctx.fillStyle = '#777777';
   ctx.fillRect(sx - 4, sy - 4, 8, 8);
   ctx.fillRect(ex - 4, ey - 4, 8, 8);
   ctx.restore();
@@ -161,22 +116,32 @@ function drawPlatform(ctx: CanvasRenderingContext2D, plat: PlatformRuntime, time
   ctx.save();
   ctx.globalAlpha = plat.alpha;
 
+  if (plat.kind === 'wall' && !plat.triggered && (plat.dy ?? 0) < 0) {
+    // Subtle flush trap-seam tell on the floor surface before the wall shoots upward
+    ctx.fillStyle = PALETTE.ironHighlight;
+    ctx.fillRect(x, y, w, 4);
+    ctx.fillStyle = PALETTE.ironRivet;
+    ctx.fillRect(x + 4, y + 1, 2, 2);
+    ctx.fillRect(x + w - 6, y + 1, 2, 2);
+    ctx.restore();
+    return;
+  }
+
+  // Subtle ambient contact shadow underneath floating/raised platforms on pure white background
+  ctx.fillStyle = PALETTE.platformShadow;
+  ctx.fillRect(x + 4, y + 6, w, h);
+
   if (plat.kind === 'moving' || plat.kind === 'wall') {
-    // Riveted iron plate styling
     ctx.fillStyle = PALETTE.ironBody;
     ctx.fillRect(x, y, w, h);
     ctx.fillStyle = PALETTE.ironHighlight;
-    ctx.fillRect(x, y, w, 5);
-    ctx.fillStyle = '#242236';
-    ctx.fillRect(x, y + h - 4, w, 4);
-    ctx.strokeStyle = '#1b1829';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
-    // Corner rivets
+    ctx.fillRect(x, y, w, 4);
+    ctx.fillStyle = '#181818';
+    ctx.fillRect(x, y + h - 3, w, 3);
     ctx.fillStyle = PALETTE.ironRivet;
     ctx.fillRect(x + 5, y + 7, 3, 3);
     ctx.fillRect(x + w - 8, y + 7, 3, 3);
-    if (h > 26) {
+    if (h > 28) {
       ctx.fillRect(x + 5, y + h - 10, 3, 3);
       ctx.fillRect(x + w - 8, y + h - 10, 3, 3);
     }
@@ -184,71 +149,51 @@ function drawPlatform(ctx: CanvasRenderingContext2D, plat: PlatformRuntime, time
     return;
   }
 
-  // Subtle shimmer tell for fake safe platforms
   const isShimmering = plat.kind === 'fake' && plat.tell === 'shimmer';
   const shimmerPulse = isShimmering ? Math.sin(time * 5.2) * 0.5 + 0.5 : 0;
 
-  // Base pixel stone block
-  ctx.fillStyle = plat.kind === 'falling' ? '#3d334c' : isShimmering ? '#3d3659' : PALETTE.stoneBody;
+  // Crisp #222222 geometric platform body
+  ctx.fillStyle = isShimmering ? PALETTE.platformFake : PALETTE.platformBody;
   ctx.fillRect(x, y, w, h);
 
-  // Subtle drop shadow under block bottom
-  ctx.fillStyle = PALETTE.stoneBottom;
-  ctx.fillRect(x, y + Math.min(h, Math.max(4, h - 6)), w, 6);
+  // Subtle top bevel for crisp edge clarity
+  ctx.fillStyle = PALETTE.platformTop;
+  ctx.fillRect(x, y, w, 4);
 
-  // Crisp top highlight bevel
-  ctx.fillStyle = plat.kind === 'falling' ? '#615075' : isShimmering ? '#62598a' : PALETTE.stoneTop;
-  ctx.fillRect(x, y, w, 6);
-
-  // Brick mortar texture (minimalist clean grid)
-  ctx.fillStyle = PALETTE.stoneMortar;
-  const rowH = 26;
-  for (let ry = y + 26; ry < y + h - 6; ry += rowH) {
+  // Subtle geometric grid texture inside thick blocks
+  ctx.fillStyle = PALETTE.platformMortar;
+  const rowH = 28;
+  for (let ry = y + 28; ry < y + h - 4; ry += rowH) {
     ctx.fillRect(x, ry, w, 2);
     const stagger = Math.floor((ry - y) / rowH) % 2 === 0 ? 0 : 20;
-    for (let rx = x + stagger + 36; rx < x + w - 8; rx += 42) {
+    for (let rx = x + stagger + 38; rx < x + w - 8; rx += 44) {
       ctx.fillRect(rx, ry - rowH + 2, 2, rowH - 2);
     }
   }
 
-  // Clean dark outer pixel edge (soften side edges for flush floor traps so they look sneaky!)
-  if (plat.kind === 'vanish' || plat.kind === 'invisible_hole') {
-    ctx.strokeStyle = 'rgba(24, 20, 36, 0.25)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(x, y + 1);
-    ctx.lineTo(x + w, y + 1);
-    ctx.stroke();
-  } else {
-    ctx.strokeStyle = '#181424';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
-  }
-
-  // Fair subtle visual tells for traps!
+  // Fair subtle trap tells
   if (plat.tell === 'crack' || plat.kind === 'collapse') {
-    ctx.strokeStyle = plat.kind === 'falling' ? '#c2410c' : '#d97706';
+    ctx.strokeStyle = PALETTE.platformCrack;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(x + w * 0.3, y + 2);
-    ctx.lineTo(x + w * 0.36, y + Math.min(h * 0.5, 14));
-    ctx.lineTo(x + w * 0.28, y + Math.min(h - 4, 24));
+    ctx.moveTo(x + w * 0.3, y + 1);
+    ctx.lineTo(x + w * 0.36, y + Math.min(h * 0.55, 14));
+    ctx.lineTo(x + w * 0.28, y + Math.min(h - 3, 24));
     ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(x + w * 0.72, y + 2);
+    ctx.moveTo(x + w * 0.72, y + 1);
     ctx.lineTo(x + w * 0.66, y + Math.min(h * 0.45, 12));
     ctx.stroke();
   }
 
   if (plat.tell === 'seam' && plat.kind === 'vanish') {
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
-    ctx.fillRect(x + 2, y + 1, 2, 5);
-    ctx.fillRect(x + w - 4, y + 1, 2, 5);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+    ctx.fillRect(x + 2, y, 2, 4);
+    ctx.fillRect(x + w - 4, y, 2, 4);
   }
 
   if (plat.tell === 'pebble' && plat.kind === 'invisible_hole') {
-    // Tiny subtle bouncing pebbles hint at an invisible pit
-    ctx.fillStyle = 'rgba(254, 243, 199, 0.22)';
+    ctx.fillStyle = 'rgba(34, 34, 34, 0.35)';
     const bob = Math.sin(time * 4 + x) > 0.6 ? -1 : 0;
     ctx.fillRect(x + 12, y - 2 + bob, 3, 2);
     ctx.fillRect(x + w * 0.5, y - 2 - bob, 3, 2);
@@ -256,8 +201,8 @@ function drawPlatform(ctx: CanvasRenderingContext2D, plat: PlatformRuntime, time
   }
 
   if (isShimmering && shimmerPulse > 0.55) {
-    ctx.fillStyle = 'rgba(254, 243, 199, 0.14)';
-    ctx.fillRect(x + 8, y + 1, w - 16, 3);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
+    ctx.fillRect(x + 8, y, w - 16, 3);
   }
 
   ctx.restore();
@@ -273,7 +218,6 @@ function drawSpike(ctx: CanvasRenderingContext2D, sp: SpikeRuntime): void {
   const baseBottom = sp.curY + sp.h;
 
   ctx.save();
-  // Clip to slot above floor so hidden spikes emerge cleanly from ground!
   ctx.beginPath();
   ctx.rect(sp.curX - 2, sp.curY - 4, sp.w + 4, sp.h + 4);
   ctx.clip();
@@ -283,7 +227,7 @@ function drawSpike(ctx: CanvasRenderingContext2D, sp: SpikeRuntime): void {
     const tipX = tx + actualToothW * 0.5;
     const tipY = baseBottom - activeH;
 
-    // Dark crimson outline / shadow side
+    // Crimson shaded triangle
     ctx.fillStyle = PALETTE.spikeDark;
     ctx.beginPath();
     ctx.moveTo(tx + 1, baseBottom);
@@ -292,7 +236,7 @@ function drawSpike(ctx: CanvasRenderingContext2D, sp: SpikeRuntime): void {
     ctx.closePath();
     ctx.fill();
 
-    // Bright crimson-coral body
+    // Vivid #FF3333 spike face
     ctx.fillStyle = PALETTE.spikeFill;
     ctx.beginPath();
     ctx.moveTo(tx + 2, baseBottom);
@@ -301,7 +245,7 @@ function drawSpike(ctx: CanvasRenderingContext2D, sp: SpikeRuntime): void {
     ctx.closePath();
     ctx.fill();
 
-    // Sharp glowing tip highlight
+    // Crisp tip highlight
     ctx.fillStyle = PALETTE.spikeTip;
     ctx.fillRect(Math.round(tipX - 1), Math.round(tipY + 1), 2, 5);
   }
@@ -316,55 +260,54 @@ function drawDoor(ctx: CanvasRenderingContext2D, door: DoorRuntime, time: number
   const h = door.h;
   const isRevealedFake = door.fake && door.revealFake;
   const bob = Math.sin(time * 3.5) * 2;
+  const cx = x + w * 0.5;
+  const cy = y + h * 0.5;
 
   ctx.save();
 
-  // Warm invitation glow halo around exit door (fast layered pixel circles)
-  const cx = x + w * 0.5;
-  const cy = y + h * 0.5;
-  ctx.fillStyle = isRevealedFake ? 'rgba(255, 59, 92, 0.09)' : 'rgba(16, 185, 129, 0.09)';
+  // Clean subtle ring halo on white background
+  ctx.fillStyle = isRevealedFake ? PALETTE.doorFakeGlow : PALETTE.doorGlow;
   ctx.beginPath();
-  ctx.arc(cx, cy, 52, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = isRevealedFake ? 'rgba(255, 59, 92, 0.14)' : 'rgba(52, 211, 153, 0.13)';
-  ctx.beginPath();
-  ctx.arc(cx, cy, 34, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 44, 0, Math.PI * 2);
   ctx.fill();
 
-  // Stone outer archway frame
+  // Door outer shadow
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.08)';
+  drawRoundedRect(ctx, x - 1, y - 1, w + 8, h + 4, 18);
+  ctx.fill();
+
+  // Archway frame
   ctx.fillStyle = isRevealedFake ? PALETTE.doorFakeFrame : PALETTE.doorFrame;
   drawRoundedRect(ctx, x - 4, y - 4, w + 8, h + 4, 18);
   ctx.fill();
 
-  // Inner doorway core
+  // Main #20B86A Exit Door face
   ctx.fillStyle = isRevealedFake ? PALETTE.doorFakeInner : PALETTE.doorInner;
   drawRoundedRect(ctx, x + 2, y + 3, w - 4, h - 3, 14);
   ctx.fill();
 
-  // Inner darker depth portal
-  ctx.fillStyle = isRevealedFake ? '#4c0519' : '#065f46';
+  // Inner depth panel
+  ctx.fillStyle = isRevealedFake ? PALETTE.doorFakeDeep : PALETTE.doorDeep;
   drawRoundedRect(ctx, x + 7, y + 9, w - 14, h - 9, 10);
   ctx.fill();
 
   if (isRevealedFake) {
-    // Cheeky X eyes + jagged smirk when fake door springs!
-    ctx.fillStyle = '#fecdd3';
+    ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(x + 12, y + 20, 4, 4);
     ctx.fillRect(x + 24, y + 20, 4, 4);
     ctx.fillRect(x + 12, y + 34, 16, 4);
-    ctx.fillStyle = '#be123c';
+    ctx.fillStyle = PALETTE.doorFakeInner;
     ctx.fillRect(x + 16, y + 34, 3, 4);
     ctx.fillRect(x + 22, y + 34, 3, 4);
   } else {
-    // Bright keyhole lantern & subtle downward chevron cue above real-looking doors
-    ctx.fillStyle = PALETTE.doorGlow;
+    // Handle & floating pointer chevron
+    ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(x + w - 13, y + h * 0.56, 4, 6);
-    ctx.fillStyle = '#ecfdf5';
+    ctx.fillStyle = '#A7F3D0';
     ctx.fillRect(x + w * 0.5 - 3, y + 14, 6, 4);
 
-    // Floating crisp exit arrow indicator above door
-    const ay = y - 18 + bob;
-    ctx.fillStyle = PALETTE.doorGlow;
+    const ay = y - 16 + bob;
+    ctx.fillStyle = PALETTE.doorInner;
     ctx.beginPath();
     ctx.moveTo(cx - 6, ay);
     ctx.lineTo(cx + 6, ay);
@@ -379,73 +322,79 @@ function drawDoor(ctx: CanvasRenderingContext2D, door: DoorRuntime, time: number
 function drawPlayer(ctx: CanvasRenderingContext2D, p: PlayerState, time: number): void {
   if (p.dead) return;
 
-  // Flowing pixel scarf tail behind Pip
+  // Cheerful trailing scarf accent
   for (let i = p.scarfTrail.length - 1; i >= 0; i--) {
     const seg = p.scarfTrail[i];
     const sz = Math.max(4, 8 - i);
-    ctx.fillStyle = i % 2 === 0 ? PALETTE.impScarf : '#fb923c';
+    ctx.fillStyle = i % 2 === 0 ? PALETTE.playerScarf : '#F7C65E';
     ctx.fillRect(Math.round(seg.x - sz * 0.5), Math.round(seg.y - sz * 0.5), sz, sz - 1);
   }
 
   const cx = p.x + p.w * 0.5;
   const footY = p.y + p.h;
-  const walkBob = p.onGround && Math.abs(p.vx) > 8 ? Math.abs(Math.sin(p.walkDist * 0.16)) * 2.5 : Math.sin(time * 3.8) * 0.8;
+  const walkBob =
+    p.onGround && Math.abs(p.vx) > 8
+      ? Math.abs(Math.sin(p.walkDist * 0.16)) * 2.5
+      : Math.sin(time * 3.8) * 0.8;
 
   ctx.save();
   ctx.translate(cx, footY - walkBob);
   ctx.scale(p.scaleX * p.facing, p.scaleY);
 
-  // Subtle grounded contact shadow
+  // Subtle floor shadow under player
   if (p.onGround) {
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
-    ctx.fillRect(-11, -2 + walkBob, 22, 4);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
+    ctx.fillRect(-11, -1 + walkBob, 22, 3);
   }
 
-  // Cute dark boots with stride offset
+  // Boots
   const stride = p.onGround && Math.abs(p.vx) > 8 ? Math.sin(p.walkDist * 0.16) * 4 : 0;
-  ctx.fillStyle = '#1c1917';
+  ctx.fillStyle = '#171717';
   ctx.fillRect(-9 + stride, -6, 7, 6);
   ctx.fillRect(2 - stride, -6, 7, 6);
 
-  // Main body cloak (warm golden amber)
-  ctx.fillStyle = PALETTE.impShade;
+  // Bright Blue original cartoon character body (#2563EB)
+  ctx.fillStyle = PALETTE.playerShade;
   drawRoundedRect(ctx, -12, -26, 24, 21, 6);
   ctx.fill();
 
-  ctx.fillStyle = PALETTE.impBody;
+  ctx.fillStyle = PALETTE.playerBody;
   drawRoundedRect(ctx, -11, -25, 22, 18, 5);
   ctx.fill();
 
-  // Cream-ivory hood face plate (ultra readable!)
-  ctx.fillStyle = PALETTE.impCream;
-  drawRoundedRect(ctx, -8, -22, 17, 11, 3);
+  // Crisp highlight visor strip
+  ctx.fillStyle = PALETTE.playerHighlight;
+  ctx.fillRect(-8, -24, 16, 3);
+
+  // Face plate
+  ctx.fillStyle = PALETTE.playerFace;
+  drawRoundedRect(ctx, -8, -21, 17, 11, 3);
   ctx.fill();
 
-  // Tiny adorable golden imp ear-horns on top
-  ctx.fillStyle = PALETTE.impBody;
+  // Cute rounded blue ears/horns
+  ctx.fillStyle = PALETTE.playerShade;
   ctx.fillRect(-9, -30, 5, 6);
   ctx.fillRect(4, -30, 5, 6);
-  ctx.fillStyle = PALETTE.impCream;
+  ctx.fillStyle = PALETTE.playerHighlight;
   ctx.fillRect(-8, -31, 3, 3);
   ctx.fillRect(5, -31, 3, 3);
 
-  // Scarf collar accent
-  ctx.fillStyle = PALETTE.impScarf;
-  ctx.fillRect(-10, -11, 20, 4);
+  // Warm gold scarf collar
+  ctx.fillStyle = PALETTE.playerScarf;
+  ctx.fillRect(-10, -10, 20, 4);
 
-  // Expressive blinking pixel eyes facing forward
+  // Expressive blinking eyes
   const isBlinking = p.blinkTimer < 0;
-  ctx.fillStyle = PALETTE.impEye;
+  ctx.fillStyle = PALETTE.playerEye;
   if (isBlinking) {
     ctx.fillRect(-2, -16, 4, 2);
     ctx.fillRect(4, -16, 4, 2);
   } else {
-    ctx.fillRect(-2, -19, 3, 5);
-    ctx.fillRect(4, -19, 3, 5);
-    // Tiny eye glint
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(-1, -18, 1, 1);
-    ctx.fillRect(5, -18, 1, 1);
+    ctx.fillRect(-2, -18, 3, 5);
+    ctx.fillRect(4, -18, 3, 5);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(-1, -17, 1, 1);
+    ctx.fillRect(5, -17, 1, 1);
   }
 
   ctx.restore();
@@ -475,7 +424,6 @@ export function renderGame(
   const viewW = PHYSICS.VIEW_WORLD_W;
   const viewH = PHYSICS.VIEW_WORLD_H;
 
-  // Responsive uniform scale that keeps the action framed clearly on both 16:9 desktop & portrait mobile
   const isPortrait = canvasHeight > canvasWidth * 1.1;
   const scale = isPortrait
     ? canvasWidth / 460
@@ -487,15 +435,13 @@ export function renderGame(
   ctx.save();
   ctx.scale(scale, scale);
 
-  // Camera shake (trauma squared for tactile falloff)
   const shakeMag = sim.shakeTrauma * sim.shakeTrauma * 14;
   const shakeX = shakeMag > 0.2 ? (Math.random() - 0.5) * 2 * shakeMag : 0;
   const shakeY = shakeMag > 0.2 ? (Math.random() - 0.5) * 2 * shakeMag : 0;
 
-  // Background
   drawBackground(ctx, sim, logicalW, logicalH);
 
-  // Keep player centered cleanly with forward look-ahead on narrow portrait screens
+  // Frame player clearly with forward look-ahead on narrow portrait phones
   let camX = sim.cameraX;
   if (logicalW < viewW) {
     const desired = sim.player.x + sim.player.w * 0.5 - logicalW * 0.28;
@@ -513,51 +459,44 @@ export function renderGame(
   ctx.save();
   ctx.translate(Math.round(offsetX), Math.round(offsetY));
 
-  drawTorches(ctx, sim);
   drawSigns(ctx, sim);
 
-  // Draw doors behind player
   for (const door of sim.doors) {
     drawDoor(ctx, door, sim.time);
   }
 
-  // Draw spikes
   for (const sp of sim.spikes) {
     drawSpike(ctx, sp);
   }
 
-  // Draw platforms
   for (const plat of sim.platforms) {
     drawPlatform(ctx, plat, sim.time);
   }
 
-  // Draw hero
   drawPlayer(ctx, sim.player, sim.time);
-
-  // Draw pooled particles
   drawParticles(ctx, sim);
 
-  // Playful in-world troll callout text above player
+  // Crisp in-world troll callout text on white background
   if (sim.toastText && sim.toastTimer > 0) {
     ctx.save();
     ctx.globalAlpha = Math.min(1, sim.toastTimer * 3);
-    ctx.font = 'bold 13px "Silkscreen", monospace';
+    ctx.font = 'bold 12px "Silkscreen", monospace';
     ctx.textAlign = 'center';
     const tx = Math.round(sim.player.x + sim.player.w * 0.5);
     const ty = Math.round(Math.max(48, sim.player.y - 24));
     ctx.lineWidth = 4;
-    ctx.strokeStyle = '#13111c';
+    ctx.strokeStyle = '#FFFFFF';
     ctx.strokeText(sim.toastText, tx, ty);
-    ctx.fillStyle = '#fde68a';
+    ctx.fillStyle = PALETTE.spikeFill;
     ctx.fillText(sim.toastText, tx, ty);
     ctx.restore();
   }
 
   ctx.restore();
 
-  // Subtle death impact flash
+  // Subtle death flash (crimson tint over pure white)
   if (sim.flashTimer > 0) {
-    ctx.fillStyle = `rgba(255, 59, 92, ${Math.min(0.28, sim.flashTimer * 2.8)})`;
+    ctx.fillStyle = `rgba(255, 51, 51, ${Math.min(0.18, sim.flashTimer * 2.2)})`;
     ctx.fillRect(0, 0, logicalW, logicalH);
   }
 

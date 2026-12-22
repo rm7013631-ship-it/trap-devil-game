@@ -1,32 +1,29 @@
-import { Pause, RotateCcw, Volume2, VolumeX } from 'lucide-react';
+import { Pause, RotateCcw, Settings, Volume2, VolumeX } from 'lucide-react';
 import type { GameSnapshot } from '../game/types';
 
 interface GameHudProps {
   snapshot: GameSnapshot;
   onTogglePause: () => void;
   onRestart: () => void;
-  onToggleMute: () => void;
+  onToggleSfx: () => void;
+  onOpenSettings: () => void;
 }
 
 function HeartSocket({ filled }: { filled: boolean }) {
   return (
-    <svg
-      viewBox="0 0 24 24"
-      className="w-5 h-5 sm:w-5.5 sm:h-5.5 shrink-0"
-      aria-hidden="true"
-    >
+    <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0" aria-hidden="true">
       <path
         d="M12 20.5l-1.45-1.32C5.4 14.5 2 11.4 2 7.5 2 4.5 4.4 2 7.5 2c1.74 0 3.41.81 4.5 2.09C13.09 2.81 14.76 2 16.5 2 19.6 2 22 4.5 22 7.5c0 3.9-3.4 7-8.55 11.68L12 20.5z"
-        fill={filled ? '#ff3b5c' : '#262138'}
-        stroke="#0e0c15"
-        strokeWidth="2.2"
+        fill={filled ? '#FF3333' : '#F3F3F3'}
+        stroke={filled ? '#B91C1C' : '#D4D4D4'}
+        strokeWidth="1.8"
         strokeLinejoin="round"
       />
       {filled && (
         <path
           d="M6.5 6.8c.4-1.2 1.4-2 2.7-2"
-          stroke="#ff9eb0"
-          strokeWidth="1.8"
+          stroke="#FFA4A4"
+          strokeWidth="1.6"
           strokeLinecap="round"
           fill="none"
         />
@@ -39,32 +36,32 @@ export function GameHud({
   snapshot,
   onTogglePause,
   onRestart,
-  onToggleMute,
+  onToggleSfx,
+  onOpenSettings,
 }: GameHudProps) {
   return (
     <div className="fixed inset-x-0 top-0 z-10 pointer-events-none flex flex-col">
-      {/* Slim world-edge level progress bar */}
-      <div className="w-full h-1.5 bg-[#1b1729]" aria-hidden="true">
+      {/* Crisp level progress indicator bar */}
+      <div className="w-full h-1.5 bg-[#EFEFEF]" aria-hidden="true">
         <div
-          className="h-full bg-[#10b981] transition-[width] duration-150 ease-out"
+          className="h-full bg-[#20B86A] transition-[width] duration-150 ease-out"
           style={{ width: `${snapshot.progress}%` }}
         />
       </div>
 
-      {/* Compact perimeter corner clusters (no backdrop-blur over live canvas) */}
-      <div className="flex items-start justify-between gap-4 px-3.5 sm:px-5 pt-3">
-        {/* Top-left: Level number, title, hearts, deaths */}
-        <div className="flex flex-col gap-1.5 bg-[#181525]/88 border border-[#3a3454] rounded-md px-3 py-2 pixel-shadow">
-          <div className="flex items-baseline gap-2.5">
-            <span className="font-pixel text-sm sm:text-base font-bold text-[#fef3c7] leading-tight whitespace-nowrap">
-              LVL {snapshot.levelIndex + 1}/{snapshot.levelCount}
+      {/* Pure white perimeter HUD clusters */}
+      <div className="flex items-start justify-between gap-3 px-3.5 sm:px-5 pt-3">
+        <div className="flex flex-col gap-1 bg-[#FFFFFF] border border-[#E5E5E5] rounded-md px-3 py-2 ui-hud-shadow">
+          <div className="flex items-baseline gap-2">
+            <span className="font-pixel text-sm sm:text-base font-bold text-[#171717] leading-tight whitespace-nowrap">
+              LVL {snapshot.levelIndex + 1}
             </span>
-            <span className="text-xs text-[#b7b1cb] truncate max-w-[115px] sm:max-w-[200px]">
-              {snapshot.levelTitle}
+            <span className="text-xs text-[#777777] truncate max-w-[110px] sm:max-w-[220px]">
+              {snapshot.difficultyTier} · {snapshot.levelTitle}
             </span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
             <div
               className="flex items-center gap-0.5"
               role="img"
@@ -74,33 +71,47 @@ export function GameHud({
                 <HeartSocket key={i} filled={i < snapshot.hearts} />
               ))}
             </div>
-            <span className="text-xs text-[#9f99b5] font-pixel tabular-nums whitespace-nowrap" data-testid="hud-deaths">
+            <span className="text-xs text-[#777777] font-pixel tabular-nums whitespace-nowrap" data-testid="hud-deaths">
               {snapshot.deathsThisLevel} KO
             </span>
-            <span className="hidden sm:inline text-xs text-[#34d399] font-pixel tabular-nums whitespace-nowrap" data-testid="hud-progress">
+            <span className="hidden sm:inline text-xs text-[#20B86A] font-pixel tabular-nums whitespace-nowrap" data-testid="hud-progress">
               {snapshot.progress}%
             </span>
           </div>
         </div>
 
-        {/* Top-right: compact utility icon buttons */}
-        <div className="flex items-center gap-2 pointer-events-auto">
+        {/* Top-right compact utility icon buttons */}
+        <div className="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
           <button
             type="button"
             tabIndex={-1}
             onClick={(e) => {
               e.currentTarget.blur();
-              onToggleMute();
+              onToggleSfx();
             }}
-            aria-label={snapshot.muted ? 'Unmute sound' : 'Mute sound'}
+            aria-label={snapshot.sfxEnabled ? 'Mute sound' : 'Enable sound'}
             title="Sound (M)"
-            className="w-10 h-10 sm:w-11 sm:h-11 inline-flex items-center justify-center bg-[#1e1a2e]/90 border border-[#453e63] rounded-md text-[#e7e3f2] hover:bg-[#2c2642] active:translate-y-0.5 transition-transform cursor-pointer pixel-shadow"
+            className="w-9 h-9 sm:w-10 sm:h-10 inline-flex items-center justify-center bg-[#FFFFFF] border border-[#E5E5E5] rounded-md text-[#171717] hover:bg-[#F5F5F5] active:translate-y-0.5 transition-transform cursor-pointer ui-hud-shadow"
           >
-            {snapshot.muted ? (
-              <VolumeX className="w-4 h-4 text-[#ff3b5c]" aria-hidden="true" />
+            {snapshot.sfxEnabled ? (
+              <Volume2 className="w-4 h-4 text-[#20B86A]" aria-hidden="true" />
             ) : (
-              <Volume2 className="w-4 h-4 text-[#34d399]" aria-hidden="true" />
+              <VolumeX className="w-4 h-4 text-[#FF3333]" aria-hidden="true" />
             )}
+          </button>
+
+          <button
+            type="button"
+            tabIndex={-1}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              onOpenSettings();
+            }}
+            aria-label="Open settings"
+            title="Settings"
+            className="hidden sm:inline-flex w-10 h-10 items-center justify-center bg-[#FFFFFF] border border-[#E5E5E5] rounded-md text-[#171717] hover:bg-[#F5F5F5] active:translate-y-0.5 transition-transform cursor-pointer ui-hud-shadow"
+          >
+            <Settings className="w-4 h-4" aria-hidden="true" />
           </button>
 
           <button
@@ -112,7 +123,7 @@ export function GameHud({
             }}
             aria-label="Restart level"
             title="Restart (R)"
-            className="w-10 h-10 sm:w-11 sm:h-11 inline-flex items-center justify-center bg-[#1e1a2e]/90 border border-[#453e63] rounded-md text-[#e7e3f2] hover:bg-[#2c2642] active:translate-y-0.5 transition-transform cursor-pointer pixel-shadow"
+            className="w-9 h-9 sm:w-10 sm:h-10 inline-flex items-center justify-center bg-[#FFFFFF] border border-[#E5E5E5] rounded-md text-[#171717] hover:bg-[#F5F5F5] active:translate-y-0.5 transition-transform cursor-pointer ui-hud-shadow"
           >
             <RotateCcw className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -126,12 +137,21 @@ export function GameHud({
             }}
             aria-label="Pause game"
             title="Pause (Esc / P)"
-            className="w-10 h-10 sm:w-11 sm:h-11 inline-flex items-center justify-center bg-[#1e1a2e]/90 border border-[#453e63] rounded-md text-[#fef3c7] hover:bg-[#2c2642] active:translate-y-0.5 transition-transform cursor-pointer pixel-shadow"
+            className="w-9 h-9 sm:w-10 sm:h-10 inline-flex items-center justify-center bg-[#171717] border border-[#171717] rounded-md text-[#FFFFFF] hover:bg-[#2E2E2E] active:translate-y-0.5 transition-transform cursor-pointer ui-hud-shadow"
           >
             <Pause className="w-4 h-4 fill-current" aria-hidden="true" />
           </button>
         </div>
       </div>
+
+      {/* Prominent banner notification for verified level skips */}
+      {snapshot.bannerNotice && (
+        <div className="mt-4 flex justify-center">
+          <div className="bg-[#F4B942] border border-[#C78D1E] text-[#171717] font-pixel text-sm font-bold px-5 py-2 rounded-md ui-card-shadow">
+            {snapshot.bannerNotice}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

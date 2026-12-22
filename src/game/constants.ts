@@ -1,20 +1,19 @@
 /**
- * Single source of truth for Trap Devil physics and layout constants.
- * Adjustable movement and jump speeds live here so physics feel crisp and predictable.
+ * Single source of truth for Trap Devil physics constants and Pure White Theme palette.
  */
 export const PHYSICS = {
   // Player hitbox (world pixels)
   PLAYER_W: 24,
   PLAYER_H: 30,
 
-  // Horizontal movement (tight, snappy, zero ice-skating)
+  // Adjustable horizontal movement (snappy, responsive, zero ice-skating)
   MOVE_SPEED: 268,
-  GROUND_ACCEL: 2500,
-  GROUND_DECEL: 2800,
+  GROUND_ACCEL: 2550,
+  GROUND_DECEL: 2850,
   AIR_ACCEL: 1750,
   AIR_DECEL: 950,
 
-  // Vertical jump & gravity
+  // Adjustable vertical jump & gravity
   GRAVITY: 1580,
   JUMP_VELOCITY: -545,
   JUMP_CUT_MULT: 0.46,
@@ -28,9 +27,9 @@ export const PHYSICS = {
   MAX_DT: 0.05,
   FIXED_DT: 1 / 120,
   HITSTOP_DEATH: 0.065,
-  DEATH_DURATION: 0.62,
+  DEATH_DURATION: 0.58,
 
-  // Hearts per level attempt before Game Over screen (instant respawn on deaths 1..4)
+  // Hearts per level attempt before Game Over screen (fast respawn on deaths 1..4)
   MAX_HEARTS: 5,
 
   // Camera framing
@@ -43,44 +42,54 @@ export const PHYSICS = {
   MAX_PARTICLES: 128,
 } as const;
 
-/** Derived jump metrics (used by unit tests to ensure level solvability) */
 export const JUMP_METRICS = {
-  // Peak height = v^2 / (2g) ~ 94px
   MAX_HEIGHT: (PHYSICS.JUMP_VELOCITY * PHYSICS.JUMP_VELOCITY) / (2 * PHYSICS.GRAVITY),
-  // Airtime on flat ground = 2 * |v| / g ~ 0.69s
   FLAT_AIRTIME: (2 * Math.abs(PHYSICS.JUMP_VELOCITY)) / PHYSICS.GRAVITY,
-  // Max flat horizontal jump distance ~ 185px
   MAX_FLAT_GAP: PHYSICS.MOVE_SPEED * ((2 * Math.abs(PHYSICS.JUMP_VELOCITY)) / PHYSICS.GRAVITY),
 } as const;
 
+/** Strict PURE WHITE minimalist color palette */
 export const PALETTE = {
-  bgDeep: '#13111c',
-  bgMid: '#1a1726',
-  bgArch: '#221e33',
-  bgMist: 'rgba(19, 17, 28, 0.35)',
-  stoneBody: '#34304a',
-  stoneTop: '#565078',
-  stoneBottom: '#201c2e',
-  stoneMortar: '#262238',
-  stoneCrack: '#d97706',
-  ironBody: '#3f3d56',
-  ironHighlight: '#6b6891',
-  ironRivet: '#9a96ba',
-  fakeTint: '#3b3556',
-  impBody: '#f59e0b',
-  impShade: '#b45309',
-  impCream: '#fef3c7',
-  impEye: '#14111c',
-  impScarf: '#f97316',
-  spikeFill: '#ff3b5c',
-  spikeTip: '#ff9eb0',
-  spikeDark: '#991b33',
-  doorFrame: '#064e3b',
-  doorInner: '#10b981',
-  doorGlow: '#34d399',
-  doorFakeFrame: '#581c2b',
-  doorFakeInner: '#be123c',
-  torchGlow: 'rgba(251, 191, 36, 0.16)',
-  torchCore: '#fde68a',
-  torchFlame: '#f59e0b',
+  bgPure: '#FFFFFF',
+  bgParallaxFar: '#F3F3F5',
+  bgParallaxMid: '#ECECEF',
+  bgMote: 'rgba(23, 23, 23, 0.08)',
+
+  platformBody: '#222222',
+  platformTop: '#3A3A3A',
+  platformBottom: '#141414',
+  platformMortar: '#191919',
+  platformShadow: 'rgba(0, 0, 0, 0.08)',
+  platformCrack: '#F4B942',
+  platformFake: '#2B2B2B',
+
+  ironBody: '#333333',
+  ironHighlight: '#4E4E4E',
+  ironRivet: '#9A9A9A',
+
+  playerBody: '#2563EB',
+  playerShade: '#1D4ED8',
+  playerHighlight: '#60A5FA',
+  playerFace: '#EFF6FF',
+  playerEye: '#171717',
+  playerScarf: '#F4B942',
+
+  spikeFill: '#FF3333',
+  spikeTip: '#FF8E8E',
+  spikeDark: '#C81E1E',
+
+  doorFrame: '#15803D',
+  doorInner: '#20B86A',
+  doorDeep: '#126434',
+  doorGlow: 'rgba(32, 184, 106, 0.14)',
+
+  doorFakeFrame: '#B91C1C',
+  doorFakeInner: '#FF3333',
+  doorFakeDeep: '#7F1D1D',
+  doorFakeGlow: 'rgba(255, 51, 51, 0.14)',
+
+  primary: '#F4B942',
+  text: '#171717',
+  textMuted: '#777777',
+  border: '#E5E5E5',
 } as const;
