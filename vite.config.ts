@@ -15,7 +15,11 @@ export default defineConfig(({mode}) => {
       {
         name: 'inject-monetag-verification-meta',
         transformIndexHtml(html: string): string {
-          if (!monetagVerification || !/^[a-zA-Z0-9_-]{8,128}$/.test(monetagVerification)) {
+          if (
+            !monetagVerification ||
+            !/^[a-zA-Z0-9_-]{8,128}$/.test(monetagVerification) ||
+            /name=["']monetag["']/i.test(html)
+          ) {
             return html;
           }
           return html.replace(
